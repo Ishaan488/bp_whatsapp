@@ -190,11 +190,26 @@
 
             <div class="segmented" role="group" aria-label="Draft generation mode">
               <button type="button" class="seg-btn active" data-gen-mode="history" id="genModeHistory">
-                On This Day
+                On this day
               </button>
               <button type="button" class="seg-btn" data-gen-mode="article" id="genModeArticle">
-                Custom Topic
+                Custom topic
               </button>
+            </div>
+
+            <div class="field">
+              <label>Language</label>
+              <div class="segmented segmented-three" role="group" aria-label="Draft language">
+                <button type="button" class="seg-btn active" data-gen-lang="hi" id="genLangHi">
+                  हिंदी
+                </button>
+                <button type="button" class="seg-btn" data-gen-lang="en" id="genLangEn">
+                  EN
+                </button>
+                <button type="button" class="seg-btn" data-gen-lang="hinglish" id="genLangHinglish">
+                  Hinglish
+                </button>
+              </div>
             </div>
 
             <div id="topicRow" class="topic-row field hidden">
@@ -221,12 +236,12 @@
 
             <div class="form-grid-two">
               <div class="field">
-                <label for="fieldBadge">Category Badge</label>
-                <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="ON THIS DAY • DEC 28" />
+                <label for="fieldTitle">Heading / date</label>
+                <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="28 दिसंबर or crisp headline" />
               </div>
               <div class="field">
-                <label for="fieldTitle">Headline Title</label>
-                <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="Crisp headline" />
+                <label for="fieldBadge">Category pill</label>
+                <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="आज का इतिहास / ON THIS DAY" />
               </div>
             </div>
 
@@ -253,8 +268,98 @@
               ></textarea>
             </div>
 
+            <details class="collapsible" id="styleCollapsible" open>
+              <summary>Poster style &amp; background</summary>
+              <div class="collapsible-body">
+                <div class="field">
+                  <label>Color theme</label>
+                  <div id="themeSwatches" class="theme-grid" role="group" aria-label="Poster color theme">
+                    <button type="button" class="theme-swatch active" data-theme-id="charcoal_gold">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#141311"></span>
+                        <span style="background:#d8b062"></span>
+                        <span style="background:#f7f1e3"></span>
+                      </span>
+                      <span class="swatch-label">Charcoal Gold</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-id="warm_paper">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#efe9dd"></span>
+                        <span style="background:#b56534"></span>
+                        <span style="background:#231f1a"></span>
+                      </span>
+                      <span class="swatch-label">Warm Paper</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-id="slate_minimal">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#eef2f6"></span>
+                        <span style="background:#059669"></span>
+                        <span style="background:#0f172a"></span>
+                      </span>
+                      <span class="swatch-label">Slate Minimal</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-id="festive_saffron">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#fbf5e9"></span>
+                        <span style="background:#d97706"></span>
+                        <span style="background:#5e1722"></span>
+                      </span>
+                      <span class="swatch-label">Festive Saffron</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="label-row">
+                    <label for="fieldIllustrationPrompt">Background illustration prompt</label>
+                    <span id="bgStatusHint" class="meta-hint">No image</span>
+                  </div>
+                  <input
+                    id="fieldIllustrationPrompt"
+                    type="text"
+                    class="input"
+                    maxlength="400"
+                    placeholder="Minimalist subtle editorial illustration (text-free)"
+                  />
+                  <div class="illustration-actions">
+                    <button id="btnGenIllustration" type="button" class="btn btn-secondary btn-sm" disabled>
+                      Generate AI illustration
+                    </button>
+                    <button id="btnUploadIllustration" type="button" class="btn btn-secondary btn-sm" disabled>
+                      Upload image
+                    </button>
+                    <input
+                      id="fileIllustrationInput"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      class="sr-only"
+                    />
+                    <button id="btnRemoveIllustration" type="button" class="btn btn-danger-outline btn-sm hidden">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="label-row">
+                    <label for="fieldBgOpacity">Background opacity</label>
+                    <span id="bgOpacityValue" class="meta-hint tabular">14%</span>
+                  </div>
+                  <input
+                    id="fieldBgOpacity"
+                    type="range"
+                    min="0"
+                    max="35"
+                    step="1"
+                    value="14"
+                    class="range-input"
+                  />
+                </div>
+              </div>
+            </details>
+
             <details class="collapsible">
-              <summary>Company Footer Overrides</summary>
+              <summary>Company footer overrides</summary>
               <div class="collapsible-body">
                 <div class="field">
                   <label for="fieldCompanyName">Company Name</label>

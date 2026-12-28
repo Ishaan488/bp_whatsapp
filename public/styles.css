@@ -824,6 +824,89 @@ select:focus-visible {
   gap: 3px;
 }
 
+.segmented-three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* Poster Theme Swatches & Background Controls */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
+}
+
+.theme-swatch:active {
+  transform: scale(0.97);
+}
+
+.theme-swatch.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.swatch-dots {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.swatch-dots > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  margin-left: -4px;
+  flex-shrink: 0;
+}
+
+.swatch-dots > span:first-child {
+  margin-left: 0;
+}
+
+.swatch-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.illustration-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.illustration-actions .btn-danger-outline {
+  margin-left: auto;
+}
+
+.range-input {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 4px 0 0;
+}
+
 .seg-btn {
   padding: 8px 12px;
   font-family: inherit;
@@ -1729,6 +1812,11 @@ select:focus-visible {
   .mode-option:hover {
     border-color: var(--text-muted);
   }
+
+  .theme-swatch:not(.active):hover {
+    background: var(--surface-subtle);
+    border-color: var(--text-muted);
+  }
 }
 
 /* Mobile & Tablet Responsive (< 1024px) */
@@ -2036,6 +2124,7 @@ select:focus-visible {
   .desk-tab:active,
   .seg-btn:active,
   .filter-pill:active,
+  .theme-swatch:active,
   .mobile-nav-item:active {
     transform: none;
   }

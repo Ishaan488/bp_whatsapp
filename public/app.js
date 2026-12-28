@@ -14,9 +14,12 @@ const state = {
   filter: 'ready',
   search: '',
   genMode: 'history',
+  genLanguage: 'hi',
+  selectedTheme: 'charcoal_gold',
   activeTab: 'compose',
   isDirty: false,
   pollTimer: null,
+  opacityTimer: null,
   pendingResume: false,
   toast: {
     timer: null,
@@ -424,6 +427,31 @@ function renderDraftSelector() {
   }
 }
 
+function syncThemeSwatches(themeId) {
+  state.selectedTheme = themeId || 'charcoal_gold';
+  document.querySelectorAll('.theme-swatch[data-theme-id]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.themeId === state.selectedTheme);
+  });
+}
+
+function syncBackgroundControls(draft) {
+  const hasDraft = Boolean(draft);
+  const hasBg = Boolean(draft?.bg_image_path);
+  const pct = Math.round(
+    (Number.isFinite(Number(draft?.bg_opacity)) ? Number(draft.bg_opacity) : 0.14) * 100,
+  );
+
+  el('fieldIllustrationPrompt').value = draft?.illustration_prompt || '';
+  el('fieldBgOpacity').value = String(Math.max(0, Math.min(35, pct)));
+  el('bgOpacityValue').textContent = `${Math.max(0, Math.min(35, pct))}%`;
+  el('bgStatusHint').textContent = hasBg ? 'Image active' : 'No image';
+
+  el('btnGenIllustration').disabled = !hasDraft;
+  el('btnUploadIllustration').disabled = !hasDraft;
+  el('fieldBgOpacity').disabled = !hasDraft;
+  el('btnRemoveIllustration').classList.toggle('hidden', !hasBg);
+}
+
 function populateDraftForm() {
   const draft = getActiveDraft();
   const img = el('posterPreview');
@@ -446,6 +474,8 @@ function populateDraftForm() {
     el('fieldCompanyName').value = state.status?.companyDefaults?.company_name || '';
     el('fieldCompanyTagline').value = state.status?.companyDefaults?.company_tagline || '';
     el('fieldCompanyContact').value = state.status?.companyDefaults?.company_contact || '';
+    syncThemeSwatches(state.selectedTheme);
+    syncBackgroundControls(null);
     setDirty(false);
     updateLineCounter();
     updateApproveButtons();
@@ -459,6 +489,8 @@ function populateDraftForm() {
   el('fieldCompanyName').value = draft.company_name || '';
   el('fieldCompanyTagline').value = draft.company_tagline || '';
   el('fieldCompanyContact').value = draft.company_contact || '';
+  syncThemeSwatches(draft.theme || 'charcoal_gold');
+  syncBackgroundControls(draft);
   setDirty(false);
   updateLineCounter();
 
@@ -797,7 +829,12 @@ async function handleGenerateDraft() {
   try {
     const res = await apiFetch('/api/drafts/generate', {
       method: 'POST',
-      body: JSON.stringify({ mode: state.genMode, topic }),
+      body: JSON.stringify({
+        mode: state.genMode,
+        topic,
+        language: state.genLanguage,
+        theme: state.selectedTheme,
+      }),
     });
     const sourceLabel =
       res.generationMeta?.source === 'mock' ? ' (sample mode)' : ` (${res.generationMeta?.model})`;
@@ -826,6 +863,7 @@ async function handleSaveDraft(e) {
     const res = await apiFetch(`/api/drafts/${draft.id}`, {
       method: 'PATCH',
       body: JSON.stringify({
+        theme: state.selectedTheme,
         badge_text: el('fieldBadge').value.trim(),
         title: el('fieldTitle').value.trim(),
         body_text: el('fieldBody').value.trim(),
@@ -833,6 +871,8 @@ async function handleSaveDraft(e) {
         company_name: el('fieldCompanyName').value.trim(),
         company_tagline: el('fieldCompanyTagline').value.trim(),
         company_contact: el('fieldCompanyContact').value.trim(),
+        illustration_prompt: el('fieldIllustrationPrompt').value.trim(),
+        bg_opacity: Number(el('fieldBgOpacity').value) / 100,
       }),
     });
 
@@ -953,13 +993,146 @@ function bindEvents() {
     await loadLogs();
   });
 
-  // Generator mode switch
+  // Generator mode & language switches
   document.querySelectorAll('[data-gen-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.genMode = btn.dataset.genMode;
       document.querySelectorAll('[data-gen-mode]').forEach((b) => b.classList.toggle('active', b === btn));
       el('topicRow').classList.toggle('hidden', state.genMode !== 'article');
     });
+  });
+
+  document.querySelectorAll('[data-gen-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.genLanguage = btn.dataset.genLang;
+      document.querySelectorAll('[data-gen-lang]').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  // Instant theme swatch switch
+  el('themeSwatches').addEventListener('click', async (e) => {
+    const swatch = e.target.closest('.theme-swatch[data-theme-id]');
+    if (!swatch) return;
+    const themeId = swatch.dataset.themeId;
+    syncThemeSwatches(themeId);
+    haptic(8);
+
+    const draft = getActiveDraft();
+    if (!draft) return;
+    try {
+      const res = await apiFetch(`/api/drafts/${draft.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ theme: themeId }),
+      });
+      const idx = state.drafts.findIndex((d) => d.id === draft.id);
+      if (idx !== -1) state.drafts[idx] = res.draft;
+      loadPosterPreview(draft.id);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // Debounced background opacity slider
+  el('fieldBgOpacity').addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    el('bgOpacityValue').textContent = `${pct}%`;
+    const draft = getActiveDraft();
+    if (!draft) return;
+
+    clearTimeout(state.opacityTimer);
+    state.opacityTimer = setTimeout(async () => {
+      try {
+        const res = await apiFetch(`/api/drafts/${draft.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ bg_opacity: pct / 100 }),
+        });
+        const idx = state.drafts.findIndex((d) => d.id === draft.id);
+        if (idx !== -1) state.drafts[idx] = res.draft;
+        loadPosterPreview(draft.id);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }, 240);
+  });
+
+  // AI illustration generate
+  el('btnGenIllustration').addEventListener('click', async () => {
+    const draft = getActiveDraft();
+    if (!draft) return;
+    const btn = el('btnGenIllustration');
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    try {
+      const res = await apiFetch(`/api/drafts/${draft.id}/illustration/generate`, {
+        method: 'POST',
+        body: JSON.stringify({ prompt: el('fieldIllustrationPrompt').value.trim() }),
+      });
+      const idx = state.drafts.findIndex((d) => d.id === draft.id);
+      if (idx !== -1) state.drafts[idx] = res.draft;
+      syncBackgroundControls(res.draft);
+      loadPosterPreview(draft.id);
+      haptic(12);
+      showToast('Background illustration applied.');
+    } catch (err) {
+      showToast(err.message, true, 5000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate AI illustration';
+    }
+  });
+
+  // Custom illustration upload
+  el('btnUploadIllustration').addEventListener('click', () => {
+    el('fileIllustrationInput').click();
+  });
+
+  el('fileIllustrationInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const draft = getActiveDraft();
+    if (!file || !draft) return;
+    if (file.size > 3 * 1024 * 1024) {
+      showToast('Image must be 3 MB or smaller.', true);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await apiFetch(`/api/drafts/${draft.id}/illustration/upload`, {
+          method: 'POST',
+          body: JSON.stringify({ image: String(reader.result || '') }),
+        });
+        const idx = state.drafts.findIndex((d) => d.id === draft.id);
+        if (idx !== -1) state.drafts[idx] = res.draft;
+        syncBackgroundControls(res.draft);
+        loadPosterPreview(draft.id);
+        haptic(10);
+        showToast('Background image uploaded.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Remove background illustration
+  el('btnRemoveIllustration').addEventListener('click', async () => {
+    const draft = getActiveDraft();
+    if (!draft) return;
+    try {
+      const res = await apiFetch(`/api/drafts/${draft.id}/illustration`, {
+        method: 'DELETE',
+      });
+      const idx = state.drafts.findIndex((d) => d.id === draft.id);
+      if (idx !== -1) state.drafts[idx] = res.draft;
+      syncBackgroundControls(res.draft);
+      loadPosterPreview(draft.id);
+      haptic(8);
+      showToast('Background image removed.', false, 2400);
+    } catch (err) {
+      showToast(err.message, true);
+    }
   });
 
   el('btnGenerateDraft').addEventListener('click', handleGenerateDraft);
