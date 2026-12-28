@@ -5,28 +5,30 @@ import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 
 const FONT_FILES = [
-  { name: 'DM Serif Display', weight: 400, style: 'normal', file: 'DMSerifDisplay-Regular.ttf' },
-  { name: 'Plus Jakarta Sans', weight: 400, style: 'normal', file: 'PlusJakartaSans-Regular.ttf' },
-  { name: 'Plus Jakarta Sans', weight: 600, style: 'normal', file: 'PlusJakartaSans-SemiBold.ttf' },
-  { name: 'Plus Jakarta Sans', weight: 700, style: 'normal', file: 'PlusJakartaSans-Bold.ttf' },
+  { name: 'Instrument Serif', weight: 400, style: 'normal', file: 'InstrumentSerif-Regular.ttf' },
+  { name: 'Inter', weight: 400, style: 'normal', file: 'Inter-Regular.ttf' },
+  { name: 'Inter', weight: 500, style: 'normal', file: 'Inter-Medium.ttf' },
+  { name: 'Inter', weight: 600, style: 'normal', file: 'Inter-SemiBold.ttf' },
+  { name: 'Inter', weight: 700, style: 'normal', file: 'Inter-Bold.ttf' },
 ];
 
 const CANVAS_SIZE = 1080;
 const MAX_CACHE_ENTRIES = 20;
 
 const COLORS = {
-  canvas: '#f5f5f0',
-  cardBg: '#fafaf6',
-  olive: '#4a5d23',
-  oliveDeep: '#2d3815',
-  sage: '#8ba05f',
-  gold: '#c9b27a',
-  border: '#d6d4c8',
-  textPrimary: '#242b16',
-  textBody: '#333b23',
-  textMuted: '#656c54',
-  footerText: '#f5f5f0',
-  footerSub: '#e4dfd0',
+  canvas: '#f4f4f5',
+  cardBg: '#ffffff',
+  ink: '#09090b',
+  inkSoft: '#27272a',
+  muted: '#71717a',
+  border: '#e4e4e7',
+  divider: '#d4d4d8',
+  accent: '#059669',
+  accentBg: '#ecfdf5',
+  accentBorder: '#a7f3d0',
+  footerBg: '#18181b',
+  footerText: '#fafafa',
+  footerSub: '#a1a1aa',
 };
 
 function h(type, props = {}, ...children) {
@@ -42,10 +44,10 @@ function h(type, props = {}, ...children) {
 
 function getTitleFontSize(title) {
   const len = (title || '').length;
-  if (len <= 32) return 56;
-  if (len <= 48) return 48;
-  if (len <= 68) return 44;
-  return 38;
+  if (len <= 30) return 68;
+  if (len <= 46) return 58;
+  if (len <= 64) return 52;
+  return 44;
 }
 
 function getBodyTypography(lines) {
@@ -53,15 +55,15 @@ function getBodyTypography(lines) {
   const totalChars = lines.reduce((sum, line) => sum + line.length, 0);
 
   if (count <= 5 && totalChars <= 340) {
-    return { fontSize: 27, lineHeight: 1.5, gap: 18 };
+    return { fontSize: 26, lineHeight: 1.52, gap: 18 };
   }
   if (count <= 6 && totalChars <= 460) {
-    return { fontSize: 24, lineHeight: 1.46, gap: 14 };
+    return { fontSize: 23, lineHeight: 1.48, gap: 14 };
   }
   if (count <= 7 && totalChars <= 620) {
-    return { fontSize: 21, lineHeight: 1.42, gap: 12 };
+    return { fontSize: 20, lineHeight: 1.44, gap: 12 };
   }
-  return { fontSize: 19, lineHeight: 1.38, gap: 10 };
+  return { fontSize: 18, lineHeight: 1.4, gap: 10 };
 }
 
 export function computeVisualKey(draft) {
@@ -103,8 +105,8 @@ function buildPosterTree(draft) {
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
-        fontFamily: 'Plus Jakarta Sans',
-        color: COLORS.textPrimary,
+        fontFamily: 'Inter',
+        color: COLORS.ink,
       },
     },
     h(
@@ -117,21 +119,12 @@ function buildPosterTree(draft) {
           flexDirection: 'column',
           boxSizing: 'border-box',
           backgroundColor: COLORS.cardBg,
-          border: `2px solid ${COLORS.sage}`,
+          border: `1.5px solid ${COLORS.border}`,
+          borderRadius: '16px',
           overflow: 'hidden',
         },
       },
-      // Inner gold hairline accent along top edge
-      h('div', {
-        style: {
-          width: '100%',
-          height: '8px',
-          backgroundColor: COLORS.olive,
-          display: 'flex',
-          boxSizing: 'border-box',
-        },
-      }),
-      // Main editorial content area
+      // Main editorial canvas
       h(
         'div',
         {
@@ -140,7 +133,7 @@ function buildPosterTree(draft) {
             flexDirection: 'column',
             flexGrow: 1,
             flexShrink: 1,
-            padding: '54px 62px 40px 62px',
+            padding: '58px 64px 40px 64px',
             boxSizing: 'border-box',
             overflow: 'hidden',
           },
@@ -153,7 +146,7 @@ function buildPosterTree(draft) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: '26px',
+              marginBottom: '28px',
               boxSizing: 'border-box',
             },
           },
@@ -163,13 +156,15 @@ function buildPosterTree(draft) {
               style: {
                 display: 'flex',
                 alignItems: 'center',
-                padding: '9px 18px',
-                border: `1.5px solid ${COLORS.gold}`,
-                backgroundColor: COLORS.canvas,
-                color: COLORS.olive,
-                fontSize: '15px',
-                fontWeight: 700,
-                letterSpacing: '0.16em',
+                gap: '10px',
+                padding: '8px 16px',
+                borderRadius: '999px',
+                border: `1.5px solid ${COLORS.accentBorder}`,
+                backgroundColor: COLORS.accentBg,
+                color: COLORS.accent,
+                fontSize: '14px',
+                fontWeight: 600,
+                letterSpacing: '0.1em',
                 boxSizing: 'border-box',
               },
             },
@@ -181,49 +176,49 @@ function buildPosterTree(draft) {
               style: {
                 display: 'flex',
                 alignItems: 'center',
-                color: COLORS.textMuted,
-                fontSize: '14px',
-                fontWeight: 600,
-                letterSpacing: '0.12em',
+                color: COLORS.muted,
+                fontSize: '13px',
+                fontWeight: 500,
+                letterSpacing: '0.14em',
               },
             },
             'BRIEFING',
           ),
         ),
-        // Gold horizontal divider rule
+        // Subtle hairline divider
         h('div', {
           style: {
             width: '100%',
-            height: '2px',
-            backgroundColor: COLORS.gold,
+            height: '1px',
+            backgroundColor: COLORS.border,
             marginBottom: '38px',
             display: 'flex',
           },
         }),
-        // Serif headline
+        // Instrument Serif display headline
         h(
           'div',
           {
             style: {
-              fontFamily: 'DM Serif Display',
+              fontFamily: 'Instrument Serif',
               fontSize: `${titleSize}px`,
-              lineHeight: 1.15,
-              color: COLORS.oliveDeep,
-              marginBottom: '38px',
-              letterSpacing: '-0.01em',
+              lineHeight: 1.08,
+              color: COLORS.ink,
+              marginBottom: '36px',
+              letterSpacing: '-0.02em',
               display: 'flex',
             },
           },
           titleText,
         ),
-        // Body lines with subtle gold/sage left accent bar
+        // Body lines with crisp emerald accent bar
         h(
           'div',
           {
             style: {
               display: 'flex',
               flexDirection: 'column',
-              borderLeft: `5px solid ${COLORS.gold}`,
+              borderLeft: `3.5px solid ${COLORS.accent}`,
               paddingLeft: '28px',
               gap: `${bodyStyle.gap}px`,
               boxSizing: 'border-box',
@@ -240,7 +235,7 @@ function buildPosterTree(draft) {
                   fontSize: `${bodyStyle.fontSize}px`,
                   lineHeight: bodyStyle.lineHeight,
                   fontWeight: 400,
-                  color: COLORS.textBody,
+                  color: COLORS.inkSoft,
                   boxSizing: 'border-box',
                 },
               },
@@ -249,16 +244,15 @@ function buildPosterTree(draft) {
           ),
         ),
       ),
-      // Pinned bottom company footer strip
+      // Pinned carbon footer strip
       h(
         'div',
         {
           style: {
             marginTop: 'auto',
             width: '100%',
-            backgroundColor: COLORS.olive,
-            borderTop: `3px solid ${COLORS.gold}`,
-            padding: '28px 62px',
+            backgroundColor: COLORS.footerBg,
+            padding: '28px 64px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -282,10 +276,10 @@ function buildPosterTree(draft) {
             {
               style: {
                 display: 'flex',
-                fontSize: '23px',
-                fontWeight: 700,
+                fontSize: '21px',
+                fontWeight: 600,
                 color: COLORS.footerText,
-                letterSpacing: '0.02em',
+                letterSpacing: '-0.015em',
               },
             },
             companyName,
@@ -296,10 +290,9 @@ function buildPosterTree(draft) {
                 {
                   style: {
                     display: 'flex',
-                    fontSize: '15px',
+                    fontSize: '14px',
                     fontWeight: 400,
                     color: COLORS.footerSub,
-                    letterSpacing: '0.04em',
                   },
                 },
                 companyTagline,
@@ -312,8 +305,8 @@ function buildPosterTree(draft) {
               {
                 style: {
                   display: 'flex',
-                  fontSize: '16px',
-                  fontWeight: 600,
+                  fontSize: '15px',
+                  fontWeight: 500,
                   color: COLORS.footerSub,
                   textAlign: 'right',
                   maxWidth: '40%',
@@ -365,7 +358,6 @@ export function createPosterRenderer({ fontsDir }) {
     const visualKey = computeVisualKey(draft);
     const cached = pngCache.get(visualKey);
     if (cached) {
-      // Refresh LRU insertion order
       pngCache.delete(visualKey);
       pngCache.set(visualKey, cached);
       return cached;

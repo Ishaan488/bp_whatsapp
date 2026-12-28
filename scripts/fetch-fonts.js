@@ -7,19 +7,21 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 const FONTS_DIR = path.join(PROJECT_ROOT, 'assets', 'fonts');
 
 const CSS_URL =
-  'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap';
+  'https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
 
 const FONT_TARGETS = [
-  { family: 'DM Serif Display', weight: 400, filename: 'DMSerifDisplay-Regular.ttf' },
-  { family: 'Plus Jakarta Sans', weight: 400, filename: 'PlusJakartaSans-Regular.ttf' },
-  { family: 'Plus Jakarta Sans', weight: 600, filename: 'PlusJakartaSans-SemiBold.ttf' },
-  { family: 'Plus Jakarta Sans', weight: 700, filename: 'PlusJakartaSans-Bold.ttf' },
+  { family: 'Instrument Serif', weight: 400, filename: 'InstrumentSerif-Regular.ttf' },
+  { family: 'Inter', weight: 400, filename: 'Inter-Regular.ttf' },
+  { family: 'Inter', weight: 500, filename: 'Inter-Medium.ttf' },
+  { family: 'Inter', weight: 600, filename: 'Inter-SemiBold.ttf' },
+  { family: 'Inter', weight: 700, filename: 'Inter-Bold.ttf' },
+  { family: 'JetBrains Mono', weight: 400, filename: 'JetBrainsMono-Regular.ttf' },
+  { family: 'JetBrains Mono', weight: 500, filename: 'JetBrainsMono-Medium.ttf' },
 ];
 
 function isValidFontBuffer(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 10_000) return false;
   const sig = buf.subarray(0, 4);
-  // TrueType: 00 01 00 00, OpenType CFF: 'OTTO' (4F 54 54 4F)
   const isTrueType = sig[0] === 0x00 && sig[1] === 0x01 && sig[2] === 0x00 && sig[3] === 0x00;
   const isOpenType = sig.toString('ascii') === 'OTTO';
   return isTrueType || isOpenType;
@@ -68,10 +70,9 @@ async function main() {
     return;
   }
 
-  console.log(`Fetching font stylesheet from Google Fonts (static TTF mode)...`);
+  console.log('Fetching font stylesheet from Google Fonts (static TTF mode)...');
   const cssRes = await fetch(CSS_URL, {
     headers: {
-      // Requesting with curl UA instructs Google Fonts to return static TrueType (.ttf) files.
       'User-Agent': 'curl/7.64.1',
     },
   });
