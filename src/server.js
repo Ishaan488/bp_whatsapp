@@ -10,6 +10,7 @@ import { createGoogleContactsService } from './services/googleContacts.js';
 import { createRecipientDiffService } from './services/recipientDiff.js';
 import { createPosterRenderer } from './services/posterRenderer.js';
 import { createAiGenerator } from './services/aiGenerator.js';
+import { createIllustrationGenerator } from './services/illustrationGenerator.js';
 import { createWhatsAppService } from './services/whatsapp.js';
 import { createBroadcasterService } from './services/broadcaster.js';
 import { createSchedulerService } from './services/scheduler.js';
@@ -34,6 +35,9 @@ export function createApp(overrides = {}) {
   const aiGenerator =
     overrides.aiGenerator ||
     createAiGenerator({ config });
+  const illustrationGenerator =
+    overrides.illustrationGenerator ||
+    createIllustrationGenerator({ config });
   const whatsapp =
     overrides.whatsapp ||
     createWhatsAppService({ config });
@@ -52,6 +56,7 @@ export function createApp(overrides = {}) {
       repos,
       googleContacts,
       aiGenerator,
+      illustrationGenerator,
       posterRenderer,
       recipientDiff,
       whatsapp,
@@ -66,7 +71,7 @@ export function createApp(overrides = {}) {
   // Capture rawBody buffer for Meta X-Hub-Signature-256 HMAC verification
   app.use(
     express.json({
-      limit: '2mb',
+      limit: '6mb',
       verify: (req, _res, buf) => {
         req.rawBody = buf;
       },
@@ -89,6 +94,7 @@ export function createApp(overrides = {}) {
       googleContacts,
       recipientDiff,
       aiGenerator,
+      illustrationGenerator,
       posterRenderer,
       whatsapp,
       broadcaster,
@@ -150,6 +156,7 @@ export function createApp(overrides = {}) {
       recipientDiff,
       posterRenderer,
       aiGenerator,
+      illustrationGenerator,
       whatsapp,
       broadcaster,
       scheduler,

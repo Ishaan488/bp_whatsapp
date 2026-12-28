@@ -38,10 +38,12 @@ export function createSchedulerService({
       }
 
       // 2. Generate a fresh "On This Day" draft — never auto-send to clients
-      const note = await aiGenerator.generateNote({ mode: 'history' });
+      const note = await aiGenerator.generateNote({ mode: 'history', language: 'hi' });
       const draft = repos.drafts.create({
         mode: note.mode,
         topic: note.topic,
+        language: note.language || 'hi',
+        theme: 'charcoal_gold',
         badge_text: note.badge_text,
         title: note.title,
         body_text: note.body_text,
@@ -49,6 +51,7 @@ export function createSchedulerService({
         company_name: config.COMPANY_NAME,
         company_tagline: config.COMPANY_TAGLINE,
         company_contact: config.COMPANY_CONTACT,
+        illustration_prompt: note.illustration_prompt || null,
         status: 'pending',
       });
 

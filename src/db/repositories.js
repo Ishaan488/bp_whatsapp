@@ -191,6 +191,8 @@ export function createRepositories(db) {
     create({
       mode,
       topic = null,
+      language = 'hi',
+      theme = 'charcoal_gold',
       badge_text,
       title,
       body_text,
@@ -198,18 +200,24 @@ export function createRepositories(db) {
       company_name,
       company_tagline = '',
       company_contact = '',
+      illustration_prompt = null,
+      bg_image_path = null,
+      bg_opacity = 0.14,
       status = 'pending',
       now = new Date().toISOString(),
     }) {
       const result = db.prepare(`
         INSERT INTO drafts (
-          mode, topic, badge_text, title, body_text, caption,
+          mode, topic, language, theme, badge_text, title, body_text, caption,
           company_name, company_tagline, company_contact,
+          illustration_prompt, bg_image_path, bg_opacity,
           status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         mode,
         topic,
+        language,
+        theme,
         badge_text,
         title,
         body_text,
@@ -217,6 +225,9 @@ export function createRepositories(db) {
         company_name,
         company_tagline,
         company_contact,
+        illustration_prompt,
+        bg_image_path,
+        Number(bg_opacity),
         status,
         now,
         now,
@@ -230,6 +241,8 @@ export function createRepositories(db) {
       if (!existing) return null;
 
       const allowed = [
+        'language',
+        'theme',
         'badge_text',
         'title',
         'body_text',
@@ -238,6 +251,9 @@ export function createRepositories(db) {
         'company_tagline',
         'company_contact',
         'topic',
+        'illustration_prompt',
+        'bg_image_path',
+        'bg_opacity',
       ];
       const sets = [];
       const values = [];

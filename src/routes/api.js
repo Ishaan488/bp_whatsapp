@@ -7,14 +7,19 @@ import {
   verifyPassword,
 } from '../utils/auth.js';
 import { getMetaErrorHint } from '../services/whatsapp.js';
+import { POSTER_THEMES, VALID_THEME_IDS } from '../services/posterRenderer.js';
 
 const VISUAL_FIELDS = [
+  'language',
+  'theme',
   'badge_text',
   'title',
   'body_text',
   'company_name',
   'company_tagline',
   'company_contact',
+  'bg_image_path',
+  'bg_opacity',
 ];
 
 const manualContactSchema = z.object({
@@ -34,10 +39,14 @@ const mockSavedSchema = z.object({
 const generateDraftSchema = z.object({
   mode: z.enum(['history', 'article']).default('history'),
   topic: z.string().max(160).optional().default(''),
+  language: z.enum(['en', 'hi', 'hinglish']).optional().default('hi'),
+  theme: z.enum(VALID_THEME_IDS).optional().default('charcoal_gold'),
   useMock: z.boolean().optional().default(false),
 });
 
 const patchDraftSchema = z.object({
+  language: z.enum(['en', 'hi', 'hinglish']).optional(),
+  theme: z.enum(VALID_THEME_IDS).optional(),
   badge_text: z.string().min(1).max(60).optional(),
   title: z.string().min(1).max(160).optional(),
   body_text: z.string().min(1).max(3000).optional(),
@@ -45,6 +54,16 @@ const patchDraftSchema = z.object({
   company_name: z.string().min(1).max(120).optional(),
   company_tagline: z.string().max(160).optional(),
   company_contact: z.string().max(160).optional(),
+  illustration_prompt: z.string().max(400).optional(),
+  bg_opacity: z.number().min(0).max(0.35).optional(),
+});
+
+const generateIllustrationSchema = z.object({
+  prompt: z.string().max(400).optional(),
+});
+
+const uploadIllustrationSchema = z.object({
+  image: z.string().min(16),
 });
 
 const testAdminSchema = z.object({
@@ -86,6 +105,7 @@ export function createApiRouter({
   googleContacts,
   recipientDiff,
   aiGenerator,
+  illustrationGenerator,
   posterRenderer,
   whatsapp,
   broadcaster,
@@ -140,7 +160,13 @@ export function createApiRouter({
         configured: aiGenerator.isConfigured(),
         primaryModel: config.GEMINI_PRIMARY_MODEL,
         fallbackModel: config.GEMINI_FALLBACK_MODEL,
+        imageModel: config.GEMINI_IMAGE_MODEL,
       },
+      posterThemes: Object.values(POSTER_THEMES).map((t) => ({
+        id: t.id,
+        label: t.label,
+        swatch: t.swatch,
+      })),
       google: googleContacts.getStatus(),
       scheduler: scheduler.getStatus(),
       broadcast: broadcaster.getJobState(),
@@ -263,12 +289,15 @@ export function createApiRouter({
     const note = await aiGenerator.generateNote({
       mode: parsed.mode,
       topic: parsed.topic,
+      language: parsed.language,
       useMock: parsed.useMock,
     });
 
     const draft = repos.drafts.create({
       mode: note.mode,
       topic: note.topic,
+      language: note.language || parsed.language,
+      theme: parsed.theme,
       badge_text: note.badge_text,
       title: note.title,
       body_text: note.body_text,
@@ -276,6 +305,7 @@ export function createApiRouter({
       company_name: config.COMPANY_NAME,
       company_tagline: config.COMPANY_TAGLINE,
       company_contact: config.COMPANY_CONTACT,
+      illustration_prompt: note.illustration_prompt || null,
       status: 'pending',
     });
 
@@ -306,6 +336,82 @@ export function createApiRouter({
       ok: true,
       draft: updated,
       mediaInvalidated: visualChanged,
+    });
+  });
+
+  router.post('/drafts/:id/illustration/generate', async (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = repos.drafts.getById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const parsed = generateIllustrationSchema.parse(req.body || {});
+    const prompt = (parsed.prompt ?? existing.illustration_prompt ?? existing.topic ?? existing.title ?? '').trim();
+
+    const generated = await illustrationGenerator.generateForDraft(id, prompt);
+    const updated = repos.drafts.updateEditable(
+      id,
+      {
+        illustration_prompt: prompt,
+        bg_image_path: generated.filePath,
+      },
+      { invalidateMedia: true },
+    );
+
+    return res.json({
+      ok: true,
+      draft: updated,
+      illustration: {
+        mime: generated.mime,
+        bytes: generated.bytes,
+        model: generated.model,
+      },
+    });
+  });
+
+  router.post('/drafts/:id/illustration/upload', (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = repos.drafts.getById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const parsed = uploadIllustrationSchema.parse(req.body || {});
+    const saved = illustrationGenerator.saveUploadedBase64(id, parsed.image);
+    const updated = repos.drafts.updateEditable(
+      id,
+      { bg_image_path: saved.filePath },
+      { invalidateMedia: true },
+    );
+
+    return res.json({
+      ok: true,
+      draft: updated,
+      illustration: {
+        mime: saved.mime,
+        bytes: saved.bytes,
+      },
+    });
+  });
+
+  router.delete('/drafts/:id/illustration', (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = repos.drafts.getById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    illustrationGenerator.removeForDraft(id, existing.bg_image_path);
+    const updated = repos.drafts.updateEditable(
+      id,
+      { bg_image_path: null },
+      { invalidateMedia: true },
+    );
+
+    return res.json({
+      ok: true,
+      draft: updated,
     });
   });
 

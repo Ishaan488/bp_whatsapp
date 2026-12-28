@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS drafts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   mode TEXT NOT NULL,
   topic TEXT,
+  language TEXT NOT NULL DEFAULT 'hi',
+  theme TEXT NOT NULL DEFAULT 'charcoal_gold',
   badge_text TEXT NOT NULL,
   title TEXT NOT NULL,
   body_text TEXT NOT NULL,
@@ -30,6 +32,9 @@ CREATE TABLE IF NOT EXISTS drafts (
   company_name TEXT NOT NULL,
   company_tagline TEXT,
   company_contact TEXT,
+  illustration_prompt TEXT,
+  bg_image_path TEXT,
+  bg_opacity REAL NOT NULL DEFAULT 0.14,
   status TEXT NOT NULL DEFAULT 'pending',
   media_id TEXT,
   media_uploaded_at TEXT,
@@ -72,6 +77,25 @@ CREATE INDEX IF NOT EXISTS idx_send_logs_draft_id ON send_logs(draft_id);
 CREATE INDEX IF NOT EXISTS idx_send_logs_wa_message_id ON send_logs(wa_message_id);
 `;
 
+const DRAFT_MIGRATIONS = [
+  { name: 'language', sql: "ALTER TABLE drafts ADD COLUMN language TEXT NOT NULL DEFAULT 'hi'" },
+  { name: 'theme', sql: "ALTER TABLE drafts ADD COLUMN theme TEXT NOT NULL DEFAULT 'charcoal_gold'" },
+  { name: 'illustration_prompt', sql: 'ALTER TABLE drafts ADD COLUMN illustration_prompt TEXT' },
+  { name: 'bg_image_path', sql: 'ALTER TABLE drafts ADD COLUMN bg_image_path TEXT' },
+  { name: 'bg_opacity', sql: 'ALTER TABLE drafts ADD COLUMN bg_opacity REAL NOT NULL DEFAULT 0.14' },
+];
+
+function runMigrations(db) {
+  const existingCols = new Set(
+    db.prepare('PRAGMA table_info(drafts)').all().map((row) => String(row.name)),
+  );
+  for (const col of DRAFT_MIGRATIONS) {
+    if (!existingCols.has(col.name)) {
+      db.exec(col.sql);
+    }
+  }
+}
+
 export function createDatabase(dbPath) {
   if (!DatabaseCtor) {
     throw new Error('Built-in node:sqlite Database/DatabaseSync constructor is unavailable in this Node version.');
@@ -86,6 +110,7 @@ export function createDatabase(dbPath) {
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA_SQL);
+  runMigrations(db);
 
   return {
     db,

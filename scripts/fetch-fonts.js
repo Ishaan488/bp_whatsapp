@@ -7,7 +7,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 const FONTS_DIR = path.join(PROJECT_ROOT, 'assets', 'fonts');
 
 const CSS_URL =
-  'https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
+  'https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap';
 
 const FONT_TARGETS = [
   { family: 'Instrument Serif', weight: 400, filename: 'InstrumentSerif-Regular.ttf' },
@@ -17,6 +17,9 @@ const FONT_TARGETS = [
   { family: 'Inter', weight: 700, filename: 'Inter-Bold.ttf' },
   { family: 'JetBrains Mono', weight: 400, filename: 'JetBrainsMono-Regular.ttf' },
   { family: 'JetBrains Mono', weight: 500, filename: 'JetBrainsMono-Medium.ttf' },
+  { family: 'Noto Sans Devanagari', weight: 400, filename: 'NotoSansDevanagari-Regular.ttf' },
+  { family: 'Noto Sans Devanagari', weight: 600, filename: 'NotoSansDevanagari-SemiBold.ttf' },
+  { family: 'Noto Sans Devanagari', weight: 700, filename: 'NotoSansDevanagari-Bold.ttf' },
 ];
 
 function isValidFontBuffer(buf) {

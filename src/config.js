@@ -64,6 +64,7 @@ const configSchema = z.object({
   GEMINI_API_KEY: envString(''),
   GEMINI_PRIMARY_MODEL: envString('gemini-3.8-flash'),
   GEMINI_FALLBACK_MODEL: envString('gemini-3.5-flash-lite'),
+  GEMINI_IMAGE_MODEL: envString('gemini-3.1-flash-image-preview'),
 
   GOOGLE_CLIENT_ID: envString(''),
   GOOGLE_CLIENT_SECRET: envString(''),
@@ -100,6 +101,7 @@ export function loadConfig(env = process.env) {
     DEFAULT_COUNTRY_CODE: data.DEFAULT_COUNTRY_CODE.replace(/\D/g, '') || '91',
     FONTS_DIR: path.join(PROJECT_ROOT, 'assets', 'fonts'),
     PUBLIC_DIR: path.join(PROJECT_ROOT, 'public'),
+    ILLUSTRATIONS_DIR: path.join(PROJECT_ROOT, 'data', 'illustrations'),
   };
 }
 
