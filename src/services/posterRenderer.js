@@ -30,10 +30,9 @@ export const POSTER_THEMES = {
     pillText: '#e6c37a',
     cardBg: '#1e1c18',
     cardBorder: '#353027',
-    scrimBg: 'rgba(24, 22, 18, 0.18)',
     accentBar: '#d8b062',
     bodyText: '#f2ece0',
-    footerBg: '#fdfcf9',
+    footerBg: '#ffffff',
     footerBorder: '#3d3528',
     swatch: ['#141311', '#d8b062', '#f7f1e3'],
   },
@@ -47,7 +46,6 @@ export const POSTER_THEMES = {
     pillText: '#8f4f28',
     cardBg: '#fcfaf4',
     cardBorder: '#dfd4c1',
-    scrimBg: 'rgba(252, 250, 244, 0.24)',
     accentBar: '#b56534',
     bodyText: '#2c261f',
     footerBg: '#ffffff',
@@ -64,7 +62,6 @@ export const POSTER_THEMES = {
     pillText: '#065f46',
     cardBg: '#ffffff',
     cardBorder: '#dbe3ec',
-    scrimBg: 'rgba(255, 255, 255, 0.24)',
     accentBar: '#059669',
     bodyText: '#1e293b',
     footerBg: '#ffffff',
@@ -81,7 +78,6 @@ export const POSTER_THEMES = {
     pillText: '#9a4308',
     cardBg: '#fffdf8',
     cardBorder: '#ebd8b7',
-    scrimBg: 'rgba(255, 253, 248, 0.24)',
     accentBar: '#d97706',
     bodyText: '#331c18',
     footerBg: '#ffffff',
@@ -182,7 +178,7 @@ export function computeVisualKey(draft) {
     : 0.14;
 
   const canonical = JSON.stringify({
-    v: 2,
+    v: 3,
     theme: getTheme(draft.theme).id,
     language: String(draft.language || 'hi'),
     badge_text: String(draft.badge_text || '').trim(),
@@ -275,16 +271,16 @@ function renderStyledContactLine(line, idx) {
 function buildCompanyFooter(draft, theme) {
   const companyName = String(draft.company_name || 'bajpai printers').trim();
   const companyTagline = String(draft.company_tagline || '35, Jagannath Ganj, Unnao - 209 801 (U.P.)').trim();
-  const rawContact = String(draft.company_contact || '').trim();
+  const rawContact = String(
+    draft.company_contact ||
+      '8009334488 (Rahul Bajpai) 8090334488, 7080334488 (Office) | For Flex : 8604334488 (Saurabh Chauhan)',
+  ).trim();
 
-  // Support both newline-separated and pipe-separated contact lines
   const contactLines = rawContact
-    ? rawContact
-        .split(/\r?\n|\s*\|\s*/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 2)
-    : [];
+    .split(/\r?\n|\s*\|\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2);
 
   const nameIsDevanagari = hasDevanagari(companyName);
   const displayWordmark = nameIsDevanagari ? companyName : companyName.toLowerCase();
@@ -296,16 +292,16 @@ function buildCompanyFooter(draft, theme) {
         width: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px',
+        gap: '9px',
         backgroundColor: theme.footerBg,
         border: `1.5px solid ${theme.footerBorder}`,
         borderRadius: '24px',
-        padding: '18px 34px 20px 34px',
+        padding: '18px 36px 20px 36px',
         boxSizing: 'border-box',
         flexShrink: 0,
       },
     },
-    // Top micro-header: "With best compliments from" + CMYK print registration bar
+    // Top row: exact "With best Compliments from" + 4-color CMYK print registration bar
     h(
       'div',
       {
@@ -323,31 +319,27 @@ function buildCompanyFooter(draft, theme) {
           style: {
             display: 'flex',
             fontFamily: 'Inter',
-            fontSize: '13px',
+            fontSize: '14px',
             fontWeight: 500,
-            color: BRAND.muted,
-            letterSpacing: '0.02em',
+            color: BRAND.ink,
           },
         },
-        'With best compliments from',
+        'With best Compliments from',
       ),
-      // Iconic 4-color CMYK print registration strip
       h(
         'div',
         {
           style: {
             display: 'flex',
             alignItems: 'center',
-            gap: '3px',
           },
         },
         ...BRAND.cmyk.map((hex, i) =>
           h('div', {
             key: `cmyk-${i}`,
             style: {
-              width: '22px',
-              height: '7px',
-              borderRadius: '2px',
+              width: '32px',
+              height: '9px',
               backgroundColor: hex,
               display: 'flex',
             },
@@ -356,7 +348,7 @@ function buildCompanyFooter(draft, theme) {
       ),
     ),
 
-    // Brand wordmark + Serving Since 1962 heritage badge
+    // Brand wordmark + Serving Since 1962
     h(
       'div',
       {
@@ -376,11 +368,11 @@ function buildCompanyFooter(draft, theme) {
           style: {
             display: 'flex',
             fontFamily: nameIsDevanagari ? 'Noto Sans Devanagari, Inter' : 'Inter',
-            fontSize: nameIsDevanagari ? '36px' : '40px',
+            fontSize: nameIsDevanagari ? '40px' : '46px',
             fontWeight: 700,
             color: BRAND.red,
             letterSpacing: nameIsDevanagari ? '0em' : '-0.03em',
-            lineHeight: 1.05,
+            lineHeight: 1.02,
           },
         },
         displayWordmark,
@@ -400,9 +392,8 @@ function buildCompanyFooter(draft, theme) {
           {
             style: {
               fontFamily: 'Instrument Serif, Inter',
-              fontSize: '21px',
+              fontSize: '23px',
               color: BRAND.navy,
-              letterSpacing: '0.01em',
             },
           },
           'Serving Since',
@@ -412,7 +403,7 @@ function buildCompanyFooter(draft, theme) {
           {
             style: {
               fontFamily: 'Instrument Serif, Inter',
-              fontSize: '22px',
+              fontSize: '24px',
               color: BRAND.red,
             },
           },
@@ -431,8 +422,8 @@ function buildCompanyFooter(draft, theme) {
               display: 'flex',
               justifyContent: 'center',
               fontFamily: hasDevanagari(companyTagline) ? 'Noto Sans Devanagari, Inter' : 'Inter',
-              fontSize: '16px',
-              fontWeight: 600,
+              fontSize: '18px',
+              fontWeight: 700,
               color: BRAND.ink,
               letterSpacing: '-0.01em',
             },
@@ -441,7 +432,7 @@ function buildCompanyFooter(draft, theme) {
         )
       : null,
 
-    // Hairline divider with centered "Contact Nos."
+    // Hairline divider with exact "Contact Nos."
     contactLines.length > 0
       ? h(
           'div',
@@ -450,14 +441,14 @@ function buildCompanyFooter(draft, theme) {
               width: '100%',
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
-              marginTop: '2px',
+              gap: '14px',
+              marginTop: '1px',
             },
           },
           h('div', {
             style: {
               flexGrow: 1,
-              height: '1px',
+              height: '1.5px',
               backgroundColor: BRAND.rule,
               display: 'flex',
             },
@@ -468,11 +459,9 @@ function buildCompanyFooter(draft, theme) {
               style: {
                 display: 'flex',
                 fontFamily: 'Inter',
-                fontSize: '12.5px',
+                fontSize: '16px',
                 fontWeight: 700,
                 color: BRAND.navy,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
               },
             },
             'Contact Nos.',
@@ -480,7 +469,7 @@ function buildCompanyFooter(draft, theme) {
           h('div', {
             style: {
               flexGrow: 1,
-              height: '1px',
+              height: '1.5px',
               backgroundColor: BRAND.rule,
               display: 'flex',
             },
@@ -488,7 +477,7 @@ function buildCompanyFooter(draft, theme) {
         )
       : null,
 
-    // Styled Contact Lines
+    // Contact lines
     contactLines.length > 0
       ? h(
           'div',
@@ -619,7 +608,7 @@ function buildPosterTree(draft, bgDataUri) {
           boxSizing: 'border-box',
         },
       },
-      // Background illustration layer
+      // Background illustration layer (controlled directly by bg_opacity slider — no double-dimming scrim)
       bgDataUri && bgOpacity > 0
         ? h('img', {
             src: bgDataUri,
@@ -631,20 +620,6 @@ function buildPosterTree(draft, bgDataUri) {
               height: '100%',
               objectFit: 'cover',
               opacity: bgOpacity,
-            },
-          })
-        : null,
-      // Subtle contrast scrim when background image is active
-      bgDataUri && bgOpacity > 0
-        ? h('div', {
-            style: {
-              position: 'absolute',
-              top: '0px',
-              left: '0px',
-              width: '100%',
-              height: '100%',
-              backgroundColor: theme.scrimBg,
-              display: 'flex',
             },
           })
         : null,

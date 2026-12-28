@@ -73,7 +73,7 @@ const configSchema = z.object({
   COMPANY_NAME: envString('bajpai printers'),
   COMPANY_TAGLINE: envString('35, Jagannath Ganj, Unnao - 209 801 (U.P.)'),
   COMPANY_CONTACT: envString(
-    '8009334488 (Rahul Bajpai) · 8090334488, 7080334488 (Office) | For Flex: 8604334488 (Saurabh Chauhan)',
+    '8009334488 (Rahul Bajpai) 8090334488, 7080334488 (Office) | For Flex : 8604334488 (Saurabh Chauhan)',
   ),
 
   CRON_ENABLED: envBool(false),

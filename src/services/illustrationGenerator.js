@@ -41,12 +41,12 @@ function buildEditorialImagePrompt(rawPrompt) {
 
 function buildSvgIllustrationPrompt(rawPrompt) {
   return [
-    'Create a clean, minimalist editorial background illustration as a standalone SVG.',
+    'Create a bold, clean editorial vector illustration as a standalone SVG.',
     `Subject: "${rawPrompt}"`,
     'Technical requirements:',
     '- Root element MUST be <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">',
-    '- Use only clean geometric/organic vector shapes (<path>, <circle>, <ellipse>, <rect>, <line>, <polygon>, <g>) with soft muted editorial colors and subtle opacity layers.',
-    '- Place the main visual motif gracefully toward the right/center-right so text on the left stays clean.',
+    '- Use bold, rich, high-contrast FULL-OPACITY (opacity="1") vector shapes (<path>, <circle>, <ellipse>, <rect>, <line>, <polygon>, <g>) with warm editorial colors (deep amber #c98a2c, terracotta #b84a39, slate #2c3e50, forest #3b6b52). Do NOT make shapes faint — the poster renderer applies background opacity separately.',
+    '- Draw a recognizable, tasteful editorial illustration of the subject positioned cleanly on the right half (x: 420 to 960) so left-aligned text stays balanced.',
     '- NEVER include any <text>, <tspan>, letters, numbers, words, external images, scripts, or filters.',
     '- Output ONLY the raw <svg>...</svg> markup with no markdown fences and no explanation.',
   ].join('\n');
@@ -80,28 +80,28 @@ function extractSafeSvg(rawText) {
 
 function buildFallbackGeometricSvg(promptText) {
   const hash = crypto.createHash('sha256').update(String(promptText || 'editorial')).digest();
-  const cx1 = 680 + (hash[0] % 160);
-  const cy1 = 160 + (hash[1] % 160);
-  const r1 = 160 + (hash[2] % 90);
-  const cx2 = 520 + (hash[3] % 220);
-  const cy2 = 360 + (hash[4] % 140);
-  const r2 = 120 + (hash[5] % 100);
-  const angle = -20 + (hash[6] % 40);
+  const cx1 = 720 + (hash[0] % 110);
+  const cy1 = 190 + (hash[1] % 110);
+  const r1 = 175 + (hash[2] % 65);
+  const cx2 = 570 + (hash[3] % 140);
+  const cy2 = 390 + (hash[4] % 90);
+  const r2 = 125 + (hash[5] % 65);
+  const angle = -16 + (hash[6] % 32);
 
+  // Full-opacity bold editorial shapes so poster bg_opacity (14%-35%) makes it unmistakably visible
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">
-  <rect width="1000" height="640" fill="none"/>
-  <g opacity="0.85">
-    <circle cx="${cx1}" cy="${cy1}" r="${r1}" fill="#d8b062" opacity="0.32"/>
-    <circle cx="${cx1}" cy="${cy1}" r="${Math.round(r1 * 0.72)}" fill="none" stroke="#c89b46" stroke-width="2.5" opacity="0.55"/>
-    <circle cx="${cx2}" cy="${cy2}" r="${r2}" fill="#8b9d77" opacity="0.24"/>
-    <g transform="rotate(${angle} 740 320)" stroke="#c89b46" stroke-width="2" fill="none" opacity="0.45">
-      <rect x="580" y="130" width="290" height="360" rx="22"/>
-      <rect x="615" y="165" width="220" height="290" rx="14"/>
-      <line x1="540" y1="320" x2="920" y2="320"/>
+  <g>
+    <circle cx="${cx1}" cy="${cy1}" r="${r1}" fill="#c98a2c"/>
+    <circle cx="${cx1}" cy="${cy1}" r="${Math.round(r1 * 0.72)}" fill="none" stroke="#8f5b14" stroke-width="6"/>
+    <circle cx="${cx2}" cy="${cy2}" r="${r2}" fill="#2f5d50"/>
+    <g transform="rotate(${angle} 740 320)" stroke="#b84a39" stroke-width="5" fill="none">
+      <rect x="560" y="110" width="310" height="390" rx="26"/>
+      <rect x="600" y="150" width="230" height="310" rx="16" stroke="#c98a2c" stroke-width="4"/>
+      <line x1="520" y1="305" x2="920" y2="305" stroke="#8f5b14" stroke-width="4"/>
     </g>
-    <path d="M 480 560 Q 680 390 960 470" fill="none" stroke="#be2623" stroke-width="3" opacity="0.28"/>
-    <path d="M 520 595 Q 720 430 980 505" fill="none" stroke="#d8b062" stroke-width="2" opacity="0.38"/>
+    <path d="M 430 570 Q 670 360 980 460" fill="none" stroke="#b84a39" stroke-width="8"/>
+    <path d="M 470 610 Q 710 415 990 505" fill="none" stroke="#c98a2c" stroke-width="5"/>
   </g>
 </svg>`.trim();
 }
@@ -250,11 +250,12 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
 
   async function tryGeminiSvgIllustration(promptText) {
     const ai = getClient();
+    // Try fast flash-lite first for snappy vector illustration generation, fallback to primary model
+    const fastModel = config.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
     const primary = config.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
-    const fallback = config.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
     const svgPrompt = buildSvgIllustrationPrompt(promptText);
 
-    let usedModel = primary;
+    let usedModel = fastModel;
     let rawOutput = '';
 
     const extractText = (interaction) => {
@@ -278,11 +279,11 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
             thinking_level: 'low',
           },
         },
-        { maxRetries: 0, timeout: 12000 },
+        { maxRetries: 0, timeout: 22000 },
       );
       rawOutput = extractText(interaction);
     } catch {
-      usedModel = fallback;
+      usedModel = primary;
       const interaction = await ai.interactions.create(
         {
           model: usedModel,
@@ -292,7 +293,7 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
             thinking_level: 'low',
           },
         },
-        { maxRetries: 0, timeout: 12000 },
+        { maxRetries: 0, timeout: 22000 },
       );
       rawOutput = extractText(interaction);
     }
