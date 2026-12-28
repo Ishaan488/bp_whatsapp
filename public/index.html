@@ -2,394 +2,633 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>WhatsApp AI Poster Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f5f0" />
+    <title>Poster Briefing — WhatsApp AI Dashboard</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <!-- Single-row sticky editorial header -->
     <header class="topbar">
-      <div class="topbar-left">
-        <div class="wordmark">
-          <span class="wordmark-mark" aria-hidden="true"></span>
-          <span>Poster Briefing</span>
-        </div>
-        <div class="status-pills">
-          <span id="pillMode" class="pill pill-dry">DRY RUN</span>
-          <span id="pillSendMode" class="pill pill-neutral">Image 24h</span>
-          <span id="pillGoogle" class="pill pill-neutral">Google: Not Set</span>
-          <button id="btnToggleCron" type="button" class="pill pill-button" title="Toggle weekly draft scheduler">
-            Cron: Off
-          </button>
-        </div>
+      <div class="topbar-brand">
+        <span class="wordmark-mark" aria-hidden="true"></span>
+        <span class="wordmark-text">Poster Briefing</span>
+        <span id="pillMode" class="env-badge env-dry">DRY RUN</span>
       </div>
+
       <div class="topbar-actions">
-        <a id="linkGoogleAuth" href="/auth/google" class="btn btn-secondary hidden">Connect Google</a>
-        <button id="btnGoogleDisconnect" type="button" class="btn btn-ghost hidden">Disconnect Google</button>
-        <button id="btnSyncContacts" type="button" class="btn btn-secondary">Sync Contacts</button>
-        <button id="btnQuickDraft" type="button" class="btn btn-primary">New AI Draft</button>
+        <button
+          id="btnOpenSettings"
+          type="button"
+          class="btn btn-secondary btn-sm icon-btn"
+          aria-haspopup="dialog"
+          aria-controls="settingsDrawer"
+          title="Connections &amp; Settings"
+        >
+          <span id="settingsDot" class="status-dot dot-muted" aria-hidden="true"></span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="btn-label-desktop">Settings</span>
+        </button>
+
+        <button id="btnQuickDraft" type="button" class="btn btn-primary btn-sm">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>New Draft</span>
+        </button>
       </div>
     </header>
 
+    <!-- Contextual alert banner (only visible when action is required) -->
     <div id="alertBanner" class="banner hidden" role="alert">
-      <span id="alertBannerText"></span>
+      <span id="alertBannerText" class="banner-text"></span>
       <div class="banner-actions">
-        <a id="alertBannerLink" href="/auth/google" class="btn btn-secondary btn-sm hidden">Reconnect</a>
-        <button id="alertBannerClose" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss">Dismiss</button>
+        <a id="alertBannerLink" href="/auth/google" class="btn btn-secondary btn-xs hidden">Reconnect</a>
+        <button id="alertBannerClose" type="button" class="btn btn-ghost btn-xs" aria-label="Dismiss notice">Dismiss</button>
       </div>
     </div>
 
-    <main class="workspace">
-      <!-- LEFT COLUMN: DRAFT POSTER STUDIO -->
-      <section class="panel studio-panel" aria-label="Draft Poster Studio">
-        <div class="panel-header">
-          <div>
-            <h1 class="panel-title">Draft Poster Studio</h1>
-            <p class="panel-subtitle">Generate, refine, and visually verify before any send.</p>
+    <!-- Main workspace -->
+    <main class="workspace" data-active-tab="compose">
+      <!-- LEFT STICKY COLUMN: POSTER CANVAS (hidden on mobile unless Compose tab is active) -->
+      <aside class="poster-column" aria-label="Poster Preview">
+        <div class="card poster-card">
+          <div class="draft-selector-bar">
+            <label for="draftSelect" class="sr-only">Select Draft</label>
+            <select id="draftSelect" class="input select-input" aria-label="Select draft">
+              <option value="">No drafts yet</option>
+            </select>
+            <span id="draftStatusBadge" class="status-tag status-pending hidden">pending</span>
           </div>
-          <span id="draftStatusBadge" class="status-tag status-pending hidden">pending</span>
-        </div>
 
-        <div class="draft-selector-row">
-          <label for="draftSelect" class="sr-only">Select Draft</label>
-          <select id="draftSelect" class="input select-input">
-            <option value="">No drafts yet — generate your first AI draft</option>
-          </select>
-        </div>
-
-        <div class="generator-box">
-          <div class="segmented" role="tablist" aria-label="Generation mode">
-            <button type="button" class="seg-btn active" data-gen-mode="history" id="genModeHistory">
-              On This Day
-            </button>
-            <button type="button" class="seg-btn" data-gen-mode="article" id="genModeArticle">
-              Custom Topic / Article
-            </button>
-          </div>
-          <div id="topicRow" class="topic-row hidden">
-            <input
-              id="topicInput"
-              type="text"
-              class="input"
-              maxlength="160"
-              placeholder="e.g., Why small weekly updates retain clients longer"
-            />
-          </div>
-          <div class="generator-footer">
-            <span id="geminiHint" class="meta-hint">AI Engine: Checking...</span>
-            <button id="btnGenerateDraft" type="button" class="btn btn-olive-outline btn-sm">
-              Regenerate with AI
-            </button>
-          </div>
-        </div>
-
-        <div class="preview-frame" id="previewFrame">
-          <div id="previewEmpty" class="preview-empty">
-            <p>Generate a draft to render your 1080×1080 editorial poster preview.</p>
-            <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate Sample Draft</button>
-          </div>
-          <div id="previewShimmer" class="preview-shimmer hidden">Rendering PNG poster…</div>
-          <img id="posterPreview" class="poster-img hidden" alt="Live poster preview" />
-        </div>
-
-        <form id="draftForm" class="draft-form">
-          <div class="form-row-two">
-            <div class="field">
-              <label for="fieldBadge">Badge Text</label>
-              <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="ON THIS DAY • DEC 28" />
+          <div class="preview-frame" id="previewFrame">
+            <div id="previewEmpty" class="preview-empty">
+              <div class="empty-monogram" aria-hidden="true">PB</div>
+              <p class="empty-title">No poster draft selected</p>
+              <p class="empty-copy">Generate an AI historical note or custom article to preview your 1080×1080 poster.</p>
+              <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate First Draft</button>
             </div>
-            <div class="field">
-              <label for="fieldTitle">Headline Title</label>
-              <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="Crisp headline" />
+            <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
+              <span class="shimmer-label">Rendering poster…</span>
             </div>
+            <img id="posterPreview" class="poster-img hidden" alt="Live rendered poster preview" />
           </div>
 
-          <div class="field">
-            <div class="label-row">
-              <label for="fieldBody">Poster Body Lines</label>
-              <span id="lineCounter" class="meta-hint">0 lines</span>
-            </div>
-            <textarea
-              id="fieldBody"
-              class="input textarea"
-              rows="6"
-              placeholder="One crisp sentence per line (4–6 lines work best)."
-            ></textarea>
-          </div>
-
-          <div class="field">
-            <label for="fieldCaption">WhatsApp Caption</label>
-            <textarea
-              id="fieldCaption"
-              class="input textarea"
-              rows="2"
-              placeholder="Short caption accompanying the image or template {{1}}."
-            ></textarea>
-          </div>
-
-          <details class="footer-details">
-            <summary>Company Footer Overrides</summary>
-            <div class="details-body">
-              <div class="field">
-                <label for="fieldCompanyName">Company Name</label>
-                <input id="fieldCompanyName" type="text" class="input" maxlength="120" />
-              </div>
-              <div class="form-row-two">
-                <div class="field">
-                  <label for="fieldCompanyTagline">Tagline</label>
-                  <input id="fieldCompanyTagline" type="text" class="input" maxlength="160" />
-                </div>
-                <div class="field">
-                  <label for="fieldCompanyContact">Contact Line</label>
-                  <input id="fieldCompanyContact" type="text" class="input" maxlength="160" />
-                </div>
-              </div>
-            </div>
-          </details>
-
-          <div class="form-actions">
-            <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
-              Save &amp; Re-render Poster
-            </button>
-            <a id="btnDownloadPng" class="btn btn-secondary disabled" download="poster.png" href="#">
-              Download PNG
+          <div class="poster-footer-strip">
+            <a id="btnDownloadPng" class="btn btn-secondary btn-sm disabled" download="poster.png" href="#">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Download PNG</span>
             </a>
+
+            <button id="btnJumpToSend" type="button" class="ready-chip" title="Jump to Send &amp; Logs">
+              <span class="status-dot dot-ok" id="readyChipDot" aria-hidden="true"></span>
+              <span id="readyChipText">0 unsaved ready</span>
+              <span aria-hidden="true">→</span>
+            </button>
           </div>
-        </form>
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN: 3-TAB TASK WORKSPACE -->
+      <section class="task-column" aria-label="Workspace">
+        <!-- Desktop task tab bar -->
+        <nav class="desk-tabs" role="tablist" aria-label="Workflow steps">
+          <button
+            type="button"
+            role="tab"
+            class="desk-tab active"
+            id="deskTabCompose"
+            data-tab="compose"
+            aria-selected="true"
+            aria-controls="panelCompose"
+          >
+            <span class="tab-step">1</span>
+            <span>Compose</span>
+            <span id="tabDirtyDot" class="tab-dot dot-warn hidden" title="Unsaved changes"></span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="desk-tab"
+            id="deskTabAudience"
+            data-tab="audience"
+            aria-selected="false"
+            aria-controls="panelAudience"
+          >
+            <span class="tab-step">2</span>
+            <span>Audience</span>
+            <span id="tabAudienceBadge" class="tab-count">0</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="desk-tab"
+            id="deskTabSend"
+            data-tab="send"
+            aria-selected="false"
+            aria-controls="panelSend"
+          >
+            <span class="tab-step">3</span>
+            <span>Send &amp; Logs</span>
+            <span id="tabSendDot" class="tab-dot hidden" aria-hidden="true"></span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: COMPOSE -->
+        <div id="panelCompose" class="tab-panel active" role="tabpanel" aria-labelledby="deskTabCompose">
+          <!-- AI Generator Card -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">AI Draft Generator</h2>
+                <p id="geminiHint" class="card-subtitle">Checking AI engine…</p>
+              </div>
+              <button id="btnGenerateDraft" type="button" class="btn btn-olive-outline btn-sm">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 4.9L19 9.8l-4.2 3.1 1.4 5.1L12 15.1 7.8 18l1.4-5.1L5 9.8l5.1-1.9L12 3z"></path>
+                </svg>
+                <span>Generate</span>
+              </button>
+            </div>
+
+            <div class="segmented" role="group" aria-label="Draft generation mode">
+              <button type="button" class="seg-btn active" data-gen-mode="history" id="genModeHistory">
+                On This Day
+              </button>
+              <button type="button" class="seg-btn" data-gen-mode="article" id="genModeArticle">
+                Custom Topic
+              </button>
+            </div>
+
+            <div id="topicRow" class="topic-row hidden">
+              <label for="topicInput" class="sr-only">Custom article topic</label>
+              <input
+                id="topicInput"
+                type="text"
+                class="input"
+                maxlength="160"
+                placeholder="e.g., Why small weekly updates retain clients longer"
+              />
+            </div>
+          </div>
+
+          <!-- Draft Editor Card -->
+          <form id="draftForm" class="card editor-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Edit Copy</h2>
+                <p class="card-subtitle">Changes update your poster preview on save.</p>
+              </div>
+              <span id="dirtyBadge" class="status-tag status-pending hidden">Unsaved</span>
+            </div>
+
+            <div class="form-grid-two">
+              <div class="field">
+                <label for="fieldBadge">Category Badge</label>
+                <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="ON THIS DAY • DEC 28" />
+              </div>
+              <div class="field">
+                <label for="fieldTitle">Headline Title</label>
+                <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="Crisp headline" />
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="fieldBody">Poster Body Lines</label>
+                <span id="lineCounter" class="meta-hint">0 lines · 4–6 ideal</span>
+              </div>
+              <textarea
+                id="fieldBody"
+                class="input textarea"
+                rows="6"
+                placeholder="Write one crisp sentence per line (4–6 lines fit best on the square canvas)."
+              ></textarea>
+            </div>
+
+            <div class="field">
+              <label for="fieldCaption">WhatsApp Caption</label>
+              <textarea
+                id="fieldCaption"
+                class="input textarea"
+                rows="2"
+                placeholder="Short message sent alongside the image or template {{1}}."
+              ></textarea>
+            </div>
+
+            <details class="collapsible">
+              <summary>Company Footer Overrides</summary>
+              <div class="collapsible-body">
+                <div class="field">
+                  <label for="fieldCompanyName">Company Name</label>
+                  <input id="fieldCompanyName" type="text" class="input" maxlength="120" />
+                </div>
+                <div class="form-grid-two">
+                  <div class="field">
+                    <label for="fieldCompanyTagline">Tagline</label>
+                    <input id="fieldCompanyTagline" type="text" class="input" maxlength="160" />
+                  </div>
+                  <div class="field">
+                    <label for="fieldCompanyContact">Contact Line</label>
+                    <input id="fieldCompanyContact" type="text" class="input" maxlength="160" />
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <div class="editor-actions">
+              <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
+                Save &amp; Re-render
+              </button>
+              <button type="button" class="btn btn-ghost step-link" data-goto-tab="audience">
+                Next: Review Audience →
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- TAB 2: AUDIENCE -->
+        <div id="panelAudience" class="tab-panel" role="tabpanel" aria-labelledby="deskTabAudience">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Unsaved Recipients</h2>
+                <p class="card-subtitle">Webhook senders automatically diffed against saved contacts.</p>
+              </div>
+              <div class="head-actions">
+                <button id="btnToggleAddManual" type="button" class="btn btn-secondary btn-sm">+ Add Test</button>
+                <button id="btnAudienceSettings" type="button" class="btn btn-ghost btn-sm">Saved List</button>
+              </div>
+            </div>
+
+            <!-- KPI Strip -->
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <span class="kpi-label">Total</span>
+                <span id="kpiTotal" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Saved</span>
+                <span id="kpiSaved" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Excluded</span>
+                <span id="kpiExcluded" class="kpi-value">0</span>
+              </div>
+              <div class="kpi-box kpi-highlight">
+                <span class="kpi-label">Ready</span>
+                <span id="kpiReady" class="kpi-value">0</span>
+              </div>
+            </div>
+
+            <!-- Inline Add Test Contact Form -->
+            <form id="manualContactForm" class="inline-drawer hidden">
+              <div class="drawer-head">
+                <span class="drawer-title">Add Test Contact</span>
+                <button type="button" id="btnCloseManual" class="btn btn-ghost btn-xs">Close</button>
+              </div>
+              <div class="drawer-grid">
+                <input id="manualPhoneInput" type="tel" class="input" placeholder="+91 98765 43210" required />
+                <input id="manualNameInput" type="text" class="input" placeholder="Display name (optional)" />
+                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+              </div>
+            </form>
+
+            <!-- Swipeable filter pills + search with clear button -->
+            <div class="filter-toolbar">
+              <div class="filter-pills" id="filterPills" role="group" aria-label="Filter contacts">
+                <button type="button" class="filter-pill active" data-filter="ready">Ready <span class="pill-n" data-count="ready">0</span></button>
+                <button type="button" class="filter-pill" data-filter="saved">Saved <span class="pill-n" data-count="saved">0</span></button>
+                <button type="button" class="filter-pill" data-filter="opted_out">Opted Out <span class="pill-n" data-count="opted_out">0</span></button>
+                <button type="button" class="filter-pill" data-filter="manual_excluded">Manual <span class="pill-n" data-count="manual_excluded">0</span></button>
+                <button type="button" class="filter-pill" data-filter="all">All <span class="pill-n" data-count="total">0</span></button>
+              </div>
+
+              <div class="search-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input id="searchInput" type="text" class="input search-input" placeholder="Search name, phone, BSUID…" aria-label="Search contacts" />
+                <button id="btnClearSearch" type="button" class="search-clear hidden" aria-label="Clear search">×</button>
+              </div>
+            </div>
+
+            <!-- Responsive contact list (grid rows on desktop, cards on mobile) -->
+            <div class="list-frame">
+              <div class="list-head contacts-grid" aria-hidden="true">
+                <span class="cell-center">Send</span>
+                <span>Recipient</span>
+                <span>Name</span>
+                <span>Status</span>
+                <span class="cell-right">Action</span>
+              </div>
+              <div id="contactsList" class="list-body">
+                <div class="list-empty">No contacts captured yet.</div>
+              </div>
+            </div>
+
+            <div class="panel-step-footer">
+              <span class="meta-hint" id="audienceFooterHint">Saved Google Contacts and STOP opt-outs are always excluded.</span>
+              <button type="button" class="btn btn-primary btn-sm" data-goto-tab="send">
+                Next: Send &amp; Logs →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SEND & LOGS -->
+        <div id="panelSend" class="tab-panel" role="tabpanel" aria-labelledby="deskTabSend">
+          <!-- Mobile-only compact active draft summary strip -->
+          <div id="mobileDraftSummary" class="card mobile-draft-strip">
+            <img id="mobileSummaryThumb" class="summary-thumb hidden" alt="" />
+            <div class="summary-thumb-empty" id="mobileSummaryEmpty" aria-hidden="true">PB</div>
+            <div class="summary-info">
+              <span class="meta-hint">Active Draft</span>
+              <strong id="mobileSummaryTitle">No draft selected</strong>
+              <span id="mobileSummaryMeta" class="summary-meta">0 unsaved recipients ready</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs" data-goto-tab="compose">Edit</button>
+          </div>
+
+          <!-- Broadcast Control Card -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Approve &amp; Broadcast</h2>
+                <p class="card-subtitle">Human confirmation is required before anything sends.</p>
+              </div>
+              <span id="broadcastModeTag" class="env-badge env-dry">DRY RUN</span>
+            </div>
+
+            <div class="send-mode-grid">
+              <label class="mode-option">
+                <input type="radio" name="sendMode" value="image" checked />
+                <div>
+                  <strong>Image (24h Test Window)</strong>
+                  <span>Free-form PNG + caption for sandbox tests</span>
+                </div>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="sendMode" value="template" />
+                <div>
+                  <strong>Approved Template (Prod)</strong>
+                  <span>Cold-send anytime via approved Meta template</span>
+                </div>
+              </label>
+            </div>
+
+            <div id="templateFields" class="form-grid-two hidden">
+              <div class="field">
+                <label for="templateNameInput">Template Name</label>
+                <input id="templateNameInput" type="text" class="input" placeholder="weekly_poster_note" />
+              </div>
+              <div class="field">
+                <label for="templateLangInput">Language Code</label>
+                <input id="templateLangInput" type="text" class="input" placeholder="en_US" />
+              </div>
+            </div>
+
+            <div class="test-send-box">
+              <label for="adminTestPhoneInput" class="sr-only">Test phone number override</label>
+              <input
+                id="adminTestPhoneInput"
+                type="tel"
+                class="input"
+                placeholder="Test phone override (uses ADMIN_PHONE_NUMBER if blank)"
+              />
+              <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
+                Send Test to Me
+              </button>
+            </div>
+
+            <div class="approve-actions">
+              <button id="btnApproveSend" type="button" class="btn btn-primary btn-lg" disabled>
+                Approve &amp; Send to 0 Contacts
+              </button>
+              <button id="btnResumeSend" type="button" class="btn btn-olive-outline btn-lg hidden">
+                Resume Failed / Remaining
+              </button>
+            </div>
+
+            <div id="progressWrap" class="progress-wrap hidden" aria-live="polite">
+              <div class="progress-meta">
+                <span id="progressLabel">Sending…</span>
+                <span id="progressStats" class="tabular">0 / 0</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delivery Logs Card -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Delivery Log</h2>
+                <p id="logSummaryText" class="card-subtitle">No sends recorded for this draft.</p>
+              </div>
+            </div>
+
+            <div class="list-frame list-frame-sm">
+              <div class="list-head logs-grid" aria-hidden="true">
+                <span>Recipient</span>
+                <span>Status</span>
+                <span>Details / Error Hint</span>
+                <span class="cell-right">Time</span>
+              </div>
+              <div id="logsList" class="list-body">
+                <div class="list-empty">No delivery attempts recorded for this draft.</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
-
-      <!-- RIGHT COLUMN: RECIPIENTS & BROADCAST CONTROL -->
-      <div class="right-column">
-        <section class="panel" aria-label="Unsaved Recipients">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Unsaved Recipients</h2>
-              <p class="panel-subtitle">Auto-captured webhook senders diffed against saved contacts.</p>
-            </div>
-            <div class="header-tools">
-              <button id="btnToggleAddManual" type="button" class="btn btn-secondary btn-sm">+ Test Number</button>
-              <button id="btnToggleMockSaved" type="button" class="btn btn-ghost btn-sm">Mock Saved List</button>
-            </div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="kpi-box">
-              <span class="kpi-label">Total Captured</span>
-              <span id="kpiTotal" class="kpi-value">0</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-label">Saved (Google)</span>
-              <span id="kpiSaved" class="kpi-value">0</span>
-            </div>
-            <div class="kpi-box">
-              <span class="kpi-label">Opted Out / Manual</span>
-              <span id="kpiExcluded" class="kpi-value">0</span>
-            </div>
-            <div class="kpi-box kpi-highlight">
-              <span class="kpi-label">Ready to Send</span>
-              <span id="kpiReady" class="kpi-value">0</span>
-            </div>
-          </div>
-
-          <!-- Inline drawers -->
-          <form id="manualContactForm" class="inline-drawer hidden">
-            <div class="drawer-title">Add Test Contact (<code>manual_test</code>)</div>
-            <div class="drawer-row">
-              <input id="manualPhoneInput" type="text" class="input" placeholder="+91 98765 43210" required />
-              <input id="manualNameInput" type="text" class="input" placeholder="Display name (optional)" />
-              <button type="submit" class="btn btn-primary btn-sm">Add</button>
-            </div>
-          </form>
-
-          <form id="mockSavedForm" class="inline-drawer hidden">
-            <div class="drawer-title">Test Mock List — Simulated Google Saved Numbers</div>
-            <p class="meta-hint">
-              Paste one phone number per line to simulate saved Google Contacts during local testing without OAuth.
-            </p>
-            <textarea
-              id="mockSavedTextarea"
-              class="input textarea"
-              rows="3"
-              placeholder="+91 98765 00001&#10;9876500002"
-            ></textarea>
-            <div class="drawer-actions">
-              <button type="submit" class="btn btn-primary btn-sm">Save Mock List</button>
-              <button id="btnClearMockSaved" type="button" class="btn btn-ghost btn-sm">Clear List</button>
-            </div>
-          </form>
-
-          <div class="filter-bar">
-            <div class="filter-pills" id="filterPills">
-              <button type="button" class="filter-pill active" data-filter="ready">Ready</button>
-              <button type="button" class="filter-pill" data-filter="saved">Saved</button>
-              <button type="button" class="filter-pill" data-filter="opted_out">Opted Out</button>
-              <button type="button" class="filter-pill" data-filter="manual_excluded">Manual</button>
-              <button type="button" class="filter-pill" data-filter="all">All</button>
-            </div>
-            <input id="searchInput" type="search" class="input search-input" placeholder="Search name, phone, BSUID…" />
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="col-check">Send</th>
-                  <th>Identifier</th>
-                  <th>Name</th>
-                  <th>Status</th>
-                  <th class="col-actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="contactsTbody">
-                <tr>
-                  <td colspan="5" class="empty-cell">No contacts captured yet.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="panel broadcast-panel" aria-label="Broadcast Control">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">Broadcast Control</h2>
-              <p class="panel-subtitle">Human approval required before every broadcast.</p>
-            </div>
-            <span id="broadcastModeTag" class="pill pill-dry">DRY RUN</span>
-          </div>
-
-          <div class="send-mode-grid">
-            <label class="mode-option">
-              <input type="radio" name="sendMode" value="image" checked />
-              <div>
-                <strong>Image (24h Test Window)</strong>
-                <span>Free-form image + caption for sandbox testing</span>
-              </div>
-            </label>
-            <label class="mode-option">
-              <input type="radio" name="sendMode" value="template" />
-              <div>
-                <strong>Approved Template (Prod)</strong>
-                <span>Cold-send outside 24h window via Meta template</span>
-              </div>
-            </label>
-          </div>
-
-          <div id="templateFields" class="form-row-two hidden">
-            <div class="field">
-              <label for="templateNameInput">Template Name</label>
-              <input id="templateNameInput" type="text" class="input" placeholder="weekly_poster_note" />
-            </div>
-            <div class="field">
-              <label for="templateLangInput">Language Code</label>
-              <input id="templateLangInput" type="text" class="input" placeholder="en_US" />
-            </div>
-          </div>
-
-          <div class="admin-test-row">
-            <input
-              id="adminTestPhoneInput"
-              type="text"
-              class="input"
-              placeholder="Optional phone override for test send (uses ADMIN_PHONE_NUMBER if blank)"
-            />
-            <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
-              Send Test to Me
-            </button>
-          </div>
-
-          <div class="approve-row">
-            <button id="btnApproveSend" type="button" class="btn btn-primary btn-lg" disabled>
-              Approve &amp; Send to 0 Contacts
-            </button>
-            <button id="btnResumeSend" type="button" class="btn btn-olive-outline btn-lg hidden">
-              Resume Failed/Remaining
-            </button>
-          </div>
-
-          <!-- Progress bar -->
-          <div id="progressWrap" class="progress-wrap hidden">
-            <div class="progress-meta">
-              <span id="progressLabel">Sending…</span>
-              <span id="progressStats">0 / 0</span>
-            </div>
-            <div class="progress-track">
-              <div id="progressFill" class="progress-fill" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <!-- Delivery logs -->
-          <div class="logs-section">
-            <div class="label-row">
-              <h3 class="sub-heading">Delivery Log</h3>
-              <span id="logSummaryText" class="meta-hint">No sends yet for this draft.</span>
-            </div>
-            <div class="table-wrap table-wrap-sm">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Recipient</th>
-                    <th>Status</th>
-                    <th>Details / Error Hint</th>
-                    <th>Time</th>
-                  </tr>
-                </thead>
-                <tbody id="logsTbody">
-                  <tr>
-                    <td colspan="4" class="empty-cell">No delivery attempts recorded for this draft.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      </div>
     </main>
 
-    <!-- Confirm Broadcast Modal -->
-    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 id="confirmTitle">Confirm Poster Broadcast</h2>
-          <button id="btnCancelModal" type="button" class="btn btn-ghost btn-sm">Close</button>
+    <!-- Fixed Mobile Bottom Tab Navigation (< 1024px) -->
+    <nav class="mobile-nav" role="tablist" aria-label="Primary navigation">
+      <button type="button" class="mobile-nav-item active" data-tab="compose" role="tab" aria-selected="true">
+        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+          <line x1="7" y1="9" x2="17" y2="9"></line>
+          <line x1="7" y1="13" x2="15" y2="13"></line>
+          <line x1="7" y1="17" x2="11" y2="17"></line>
+        </svg>
+        <span>Poster</span>
+        <span id="mobDirtyDot" class="mob-dot dot-warn hidden" aria-hidden="true"></span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-tab="audience" role="tab" aria-selected="false">
+        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Audience</span>
+        <span id="mobAudienceBadge" class="mob-badge">0</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-tab="send" role="tab" aria-selected="false">
+        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+        <span>Send</span>
+        <span id="mobSendDot" class="mob-dot hidden" aria-hidden="true"></span>
+      </button>
+    </nav>
+
+    <!-- Connections & Settings Drawer (Right slide-over on desktop, bottom sheet on mobile) -->
+    <div id="settingsBackdrop" class="sheet-backdrop hidden">
+      <div id="settingsDrawer" class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 id="settingsTitle" class="sheet-title">Connections &amp; Settings</h2>
+            <p class="card-subtitle">Manage sync, test lists, and weekly draft schedule.</p>
+          </div>
+          <button id="btnCloseSettings" type="button" class="btn btn-ghost btn-sm" aria-label="Close settings">Close</button>
         </div>
-        <div class="modal-body">
+
+        <div class="sheet-body">
+          <!-- System Readiness -->
+          <section class="settings-section">
+            <h3 class="settings-heading">System Status</h3>
+            <div class="kv-list">
+              <div class="kv-row">
+                <span>Environment</span>
+                <span id="sysModeValue" class="env-badge env-dry">DRY RUN</span>
+              </div>
+              <div class="kv-row">
+                <span>WhatsApp Cloud API</span>
+                <span id="sysWaValue" class="meta-strong">—</span>
+              </div>
+              <div class="kv-row">
+                <span>AI Copy Engine</span>
+                <span id="sysGeminiValue" class="meta-strong">—</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Google Contacts Sync -->
+          <section class="settings-section">
+            <div class="label-row">
+              <h3 class="settings-heading">Google Contacts</h3>
+              <span id="pillGoogle" class="status-tag">Not Set</span>
+            </div>
+            <p id="googleSyncMeta" class="card-subtitle">Connect Google Contacts to automatically exclude saved numbers.</p>
+            <div class="settings-actions">
+              <a id="linkGoogleAuth" href="/auth/google" class="btn btn-primary btn-sm hidden">Connect Google</a>
+              <button id="btnSyncContacts" type="button" class="btn btn-secondary btn-sm">Sync Now</button>
+              <button id="btnGoogleDisconnect" type="button" class="btn btn-danger-outline btn-sm hidden">Disconnect</button>
+            </div>
+          </section>
+
+          <!-- Mock Saved List -->
+          <section class="settings-section">
+            <h3 class="settings-heading">Test Mock Saved List</h3>
+            <p class="card-subtitle">
+              Paste one phone number per line to simulate saved contacts locally without Google OAuth.
+            </p>
+            <form id="mockSavedForm" class="stack-sm">
+              <textarea
+                id="mockSavedTextarea"
+                class="input textarea"
+                rows="3"
+                placeholder="+91 98765 00001&#10;9876500002"
+              ></textarea>
+              <div class="settings-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Save Mock List</button>
+                <button id="btnClearMockSaved" type="button" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Weekly Draft Scheduler -->
+          <section class="settings-section">
+            <div class="switch-row">
+              <div>
+                <h3 class="settings-heading">Weekly Draft Scheduler</h3>
+                <p id="cronMetaText" class="card-subtitle">Creates a pending draft only — never auto-sends.</p>
+              </div>
+              <button
+                id="btnToggleCron"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                aria-label="Toggle weekly draft scheduler"
+                class="switch"
+              >
+                <span class="switch-thumb"></span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Broadcast Modal (Centered on desktop, bottom sheet on mobile) -->
+    <div id="confirmModal" class="sheet-backdrop modal-center hidden">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <h2 id="confirmTitle" class="sheet-title">Confirm Poster Broadcast</h2>
+          <button id="btnCancelModal" type="button" class="btn btn-ghost btn-sm" aria-label="Close">Close</button>
+        </div>
+
+        <div class="modal-preview-row">
           <img id="modalThumb" class="modal-thumb" alt="Poster thumbnail" />
-          <div class="modal-meta">
-            <div class="modal-kv">
+          <div class="kv-list">
+            <div class="kv-row">
               <span>Mode</span>
-              <span id="modalEnvBadge" class="pill pill-dry">DRY RUN</span>
+              <span id="modalEnvBadge" class="env-badge env-dry">DRY RUN</span>
             </div>
-            <div class="modal-kv">
+            <div class="kv-row">
               <span>Draft</span>
-              <strong id="modalDraftTitle">—</strong>
+              <strong id="modalDraftTitle" class="truncate">—</strong>
             </div>
-            <div class="modal-kv">
-              <span>Recipients Ready</span>
-              <strong id="modalRecipientCount">0</strong>
+            <div class="kv-row">
+              <span>Recipients</span>
+              <strong id="modalRecipientCount" class="tabular">0</strong>
             </div>
-            <div class="modal-kv">
-              <span>Delivery Type</span>
-              <strong id="modalSendMode">Image (24h Test Window)</strong>
+            <div class="kv-row">
+              <span>Delivery</span>
+              <strong id="modalSendMode">Image (24h)</strong>
             </div>
           </div>
         </div>
-        <p id="modalWarning" class="modal-note">
-          Already-sent contacts for this draft will automatically be skipped.
+
+        <p class="card-subtitle">
+          Already-sent contacts for this draft are automatically skipped to prevent duplicate sends.
         </p>
+
         <div class="modal-footer">
           <button id="btnModalCancel" type="button" class="btn btn-secondary">Cancel</button>
-          <button id="btnModalConfirm" type="button" class="btn btn-primary">Confirm &amp; Start Send</button>
+          <button id="btnModalConfirm" type="button" class="btn btn-primary">Confirm &amp; Broadcast</button>
         </div>
       </div>
     </div>
 
     <!-- Optional Admin Password Login Modal -->
-    <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-      <form id="loginForm" class="modal-card modal-card-sm">
-        <div class="modal-header">
-          <h2 id="loginTitle">Admin Access</h2>
+    <div id="loginModal" class="sheet-backdrop modal-center hidden">
+      <form id="loginForm" class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+        <div class="sheet-header">
+          <h2 id="loginTitle" class="sheet-title">Admin Sign In</h2>
         </div>
-        <p class="modal-note">Enter your <code>ADMIN_PASSWORD</code> to unlock the dashboard.</p>
+        <p class="card-subtitle">Enter your <code>ADMIN_PASSWORD</code> to unlock this dashboard.</p>
         <div class="field">
           <label for="loginPasswordInput">Password</label>
           <input id="loginPasswordInput" type="password" class="input" required autocomplete="current-password" />
@@ -401,6 +640,7 @@
       </form>
     </div>
 
+    <!-- Toast Notification -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
     <script type="module" src="/app.js"></script>

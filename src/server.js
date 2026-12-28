@@ -96,6 +96,9 @@ export function createApp(overrides = {}) {
     }),
   );
 
+  // Bundled static TTF fonts for visual unity with rendered posters
+  app.use('/fonts', express.static(config.FONTS_DIR, { maxAge: '7d' }));
+
   // Static 1-page admin dashboard
   app.use(express.static(config.PUBLIC_DIR));
 

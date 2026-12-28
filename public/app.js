@@ -7,6 +7,8 @@ const state = {
   filter: 'ready',
   search: '',
   genMode: 'history',
+  activeTab: 'compose',
+  isDirty: false,
   pollTimer: null,
   toastTimer: null,
   pendingResume: false,
@@ -22,7 +24,7 @@ function showToast(message, isError = false) {
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     toast.classList.add('hidden');
-  }, 4200);
+  }, 4000);
 }
 
 function showBanner(text, { isError = false, showReconnect = false } = {}) {
@@ -45,11 +47,39 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function formatPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  return `+${digits}`;
+}
+
 function formatTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateTime(iso) {
+  if (!iso) return 'Never';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Never';
+  return d.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function syncBodyScrollLock() {
+  const settingsOpen = !el('settingsBackdrop').classList.contains('hidden');
+  const confirmOpen = !el('confirmModal').classList.contains('hidden');
+  const loginOpen = !el('loginModal').classList.contains('hidden');
+  document.body.classList.toggle('no-scroll', settingsOpen || confirmOpen || loginOpen);
 }
 
 async function apiFetch(url, options = {}) {
@@ -64,6 +94,7 @@ async function apiFetch(url, options = {}) {
 
   if (res.status === 401) {
     el('loginModal').classList.remove('hidden');
+    syncBodyScrollLock();
     throw new Error('Admin login required.');
   }
 
@@ -76,30 +107,93 @@ async function apiFetch(url, options = {}) {
   return data;
 }
 
+function setActiveTab(tab) {
+  if (!['compose', 'audience', 'send'].includes(tab)) return;
+  state.activeTab = tab;
+
+  const workspace = document.querySelector('.workspace');
+  if (workspace) workspace.dataset.activeTab = tab;
+
+  document.querySelectorAll('.desk-tab').forEach((btn) => {
+    const isActive = btn.dataset.tab === tab;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+
+  document.querySelectorAll('.mobile-nav-item').forEach((btn) => {
+    const isActive = btn.dataset.tab === tab;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+
+  document.querySelectorAll('.tab-panel').forEach((panel) => {
+    panel.classList.toggle('active', panel.id === `panel${tab[0].toUpperCase()}${tab.slice(1)}`);
+  });
+
+  // On mobile, scroll cleanly to top of active tab content
+  if (window.innerWidth < 1024) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+
+function setDirty(flag) {
+  state.isDirty = Boolean(flag);
+  el('dirtyBadge').classList.toggle('hidden', !state.isDirty);
+  el('tabDirtyDot').classList.toggle('hidden', !state.isDirty);
+  el('mobDirtyDot').classList.toggle('hidden', !state.isDirty);
+}
+
 function getSelectedSendMode() {
   const checked = document.querySelector('input[name="sendMode"]:checked');
   return checked ? checked.value : 'image';
 }
 
+function getActiveDraft() {
+  return state.drafts.find((d) => d.id === state.activeDraftId) || null;
+}
+
 function updateLineCounter() {
-  const raw = el('fieldBody').value;
-  const lines = raw
-    .split(/\r?\n/)
+  const lines = el('fieldBody')
+    .value.split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean).length;
-  el('lineCounter').textContent = `${lines} ${lines === 1 ? 'line' : 'lines'}`;
+  el('lineCounter').textContent = `${lines} ${lines === 1 ? 'line' : 'lines'} · 4–6 ideal`;
 }
 
 function updateSendModeUi() {
   const mode = getSelectedSendMode();
   el('templateFields').classList.toggle('hidden', mode !== 'template');
-  el('pillSendMode').textContent = mode === 'template' ? 'Template' : 'Image 24h';
+}
+
+function updateSendIndicators() {
+  const draft = getActiveDraft();
+  const running = Boolean(state.status?.broadcast?.running);
+  const partialFailed = Boolean(draft && draft.status === 'partial_failed');
+
+  const deskDot = el('tabSendDot');
+  const mobDot = el('mobSendDot');
+  if (running) {
+    deskDot.className = 'tab-dot dot-live';
+    mobDot.className = 'mob-dot dot-live';
+  } else if (partialFailed) {
+    deskDot.className = 'tab-dot dot-warn';
+    mobDot.className = 'mob-dot dot-warn';
+  } else {
+    deskDot.className = 'tab-dot hidden';
+    mobDot.className = 'mob-dot hidden';
+  }
 }
 
 function updateApproveButtons() {
   const draft = getActiveDraft();
   const ready = Number(state.counts.ready || 0);
   const running = Boolean(state.status?.broadcast?.running);
+
+  el('tabAudienceBadge').textContent = String(ready);
+  el('mobAudienceBadge').textContent = String(ready);
+  el('readyChipText').textContent = `${ready} unsaved ready`;
+  el('readyChipDot').className = `status-dot ${ready > 0 ? 'dot-ok' : 'dot-muted'}`;
+  el('mobileSummaryMeta').textContent = `${ready} unsaved ${ready === 1 ? 'recipient' : 'recipients'} ready`;
 
   const btnSend = el('btnApproveSend');
   btnSend.textContent = running
@@ -109,84 +203,96 @@ function updateApproveButtons() {
 
   el('btnTestAdmin').disabled = !draft || running;
 
-  const btnResume = el('btnResumeSend');
   const canResume = Boolean(draft && draft.status === 'partial_failed' && !running);
-  btnResume.classList.toggle('hidden', !canResume);
-}
+  el('btnResumeSend').classList.toggle('hidden', !canResume);
 
-function getActiveDraft() {
-  return state.drafts.find((d) => d.id === state.activeDraftId) || null;
+  updateSendIndicators();
 }
 
 function renderStatus() {
   const s = state.status;
   if (!s) return;
 
-  const modePill = el('pillMode');
-  const broadcastTag = el('broadcastModeTag');
-  if (s.dryRun) {
-    modePill.textContent = 'DRY RUN';
-    modePill.className = 'pill pill-dry';
-    broadcastTag.textContent = 'DRY RUN';
-    broadcastTag.className = 'pill pill-dry';
-  } else {
-    modePill.textContent = 'LIVE';
-    modePill.className = 'pill pill-live';
-    broadcastTag.textContent = 'LIVE';
-    broadcastTag.className = 'pill pill-live';
-  }
+  const isDry = Boolean(s.dryRun);
+  const envClass = isDry ? 'env-badge env-dry' : 'env-badge env-live';
+  const envText = isDry ? 'DRY RUN' : 'LIVE';
 
-  // Google status pill & auth button
+  el('pillMode').textContent = envText;
+  el('pillMode').className = envClass;
+  el('broadcastModeTag').textContent = envText;
+  el('broadcastModeTag').className = envClass;
+  el('sysModeValue').textContent = envText;
+  el('sysModeValue').className = envClass;
+
+  el('sysWaValue').textContent = s.whatsapp.configured
+    ? `Connected (${s.whatsapp.apiVersion})`
+    : 'Not configured';
+  el('sysGeminiValue').textContent = s.gemini.configured
+    ? s.gemini.primaryModel
+    : 'Sample mode (no key)';
+
+  el('geminiHint').textContent = s.gemini.configured
+    ? `Powered by ${s.gemini.primaryModel}`
+    : 'Local sample mode — add GEMINI_API_KEY in .env for live AI copy.';
+
+  // Google Contacts & Settings dot
   const g = s.google;
-  const gPill = el('pillGoogle');
+  const gTag = el('pillGoogle');
+  const gMeta = el('googleSyncMeta');
   const connectLink = el('linkGoogleAuth');
   const disconnectBtn = el('btnGoogleDisconnect');
   const syncBtn = el('btnSyncContacts');
+  const settingsDot = el('settingsDot');
 
   if (!g.configured) {
-    gPill.textContent = g.mockPhoneCount > 0 ? `Mock Saved: ${g.mockPhoneCount}` : 'Google: Not Set';
-    gPill.className = 'pill pill-neutral';
+    gTag.textContent = g.mockPhoneCount > 0 ? `Mock: ${g.mockPhoneCount}` : 'Not Set';
+    gTag.className = 'status-tag';
+    gMeta.textContent =
+      g.mockPhoneCount > 0
+        ? `Using ${g.mockPhoneCount} mock saved phone(s) for local testing.`
+        : 'Add Google OAuth credentials in .env or use the mock saved list below.';
     connectLink.classList.add('hidden');
     disconnectBtn.classList.add('hidden');
     syncBtn.disabled = true;
+    settingsDot.className = `status-dot ${g.mockPhoneCount > 0 ? 'dot-ok' : 'dot-muted'}`;
   } else if (g.reconnectRequired) {
-    gPill.textContent = 'Google: Reconnect';
-    gPill.className = 'pill pill-warn';
+    gTag.textContent = 'Reconnect';
+    gTag.className = 'status-tag status-reconnect';
+    gMeta.textContent = g.lastError || 'Refresh token expired. Please reconnect Google Contacts.';
     connectLink.textContent = 'Reconnect Google';
     connectLink.classList.remove('hidden');
     disconnectBtn.classList.remove('hidden');
     syncBtn.disabled = false;
+    settingsDot.className = 'status-dot dot-warn';
     showBanner(g.lastError || 'Google OAuth token expired. Please reconnect Google Contacts.', {
       isError: true,
       showReconnect: true,
     });
   } else if (g.connected) {
-    gPill.textContent = `Google: ${g.googlePhoneCount} saved`;
-    gPill.className = 'pill pill-ok';
+    gTag.textContent = 'Connected';
+    gTag.className = 'status-tag status-connected';
+    gMeta.textContent = `${g.googlePhoneCount} unique saved number(s) · Last sync: ${formatDateTime(g.lastSyncedAt)}`;
     connectLink.classList.add('hidden');
     disconnectBtn.classList.remove('hidden');
     syncBtn.disabled = false;
+    settingsDot.className = 'status-dot dot-ok';
   } else {
-    gPill.textContent = 'Google: Disconnected';
-    gPill.className = 'pill pill-neutral';
+    gTag.textContent = 'Disconnected';
+    gTag.className = 'status-tag';
+    gMeta.textContent = 'Connect your Google account to auto-sync saved contacts.';
     connectLink.textContent = 'Connect Google';
     connectLink.classList.remove('hidden');
     disconnectBtn.classList.add('hidden');
     syncBtn.disabled = true;
+    settingsDot.className = 'status-dot dot-muted';
   }
 
-  // Cron toggle
-  const cronBtn = el('btnToggleCron');
-  cronBtn.textContent = s.scheduler.enabled ? 'Cron: On' : 'Cron: Off';
-  cronBtn.className = `pill pill-button ${s.scheduler.enabled ? 'pill-ok' : ''}`;
-  cronBtn.title = `${s.scheduler.schedule} (${s.scheduler.timezone})`;
+  // Cron toggle switch
+  const cronEnabled = Boolean(s.scheduler.enabled);
+  el('btnToggleCron').setAttribute('aria-checked', String(cronEnabled));
+  const nextLabel = s.scheduler.nextRun ? ` · Next: ${formatDateTime(s.scheduler.nextRun)}` : '';
+  el('cronMetaText').textContent = `${s.scheduler.schedule} (${s.scheduler.timezone})${nextLabel}. Creates pending draft only.`;
 
-  // AI hint
-  el('geminiHint').textContent = s.gemini.configured
-    ? `AI Engine: ${s.gemini.primaryModel}`
-    : 'AI Engine: Local Sample Mode (no GEMINI_API_KEY)';
-
-  // Template defaults
   if (!el('templateNameInput').value && s.whatsapp.templateName) {
     el('templateNameInput').value = s.whatsapp.templateName;
   }
@@ -199,27 +305,31 @@ function renderStatus() {
 
 function renderDraftSelector() {
   const select = el('draftSelect');
+  const active = getActiveDraft();
+
   if (state.drafts.length === 0) {
-    select.innerHTML = '<option value="">No drafts yet — generate your first AI draft</option>';
+    select.innerHTML = '<option value="">No drafts yet</option>';
     el('draftStatusBadge').classList.add('hidden');
+    el('mobileSummaryTitle').textContent = 'No draft selected';
     return;
   }
 
   select.innerHTML = state.drafts
     .map((d) => {
-      const dateStr = d.created_at ? d.created_at.slice(0, 10) : '';
-      return `<option value="${d.id}" ${d.id === state.activeDraftId ? 'selected' : ''}>#${d.id} · ${dateStr} · ${escapeHtml(d.title)} [${d.status}]</option>`;
+      const dateStr = d.created_at ? d.created_at.slice(5, 10) : '';
+      return `<option value="${d.id}" ${d.id === state.activeDraftId ? 'selected' : ''}>#${d.id} · ${dateStr} · ${escapeHtml(d.title)}</option>`;
     })
     .join('');
 
-  const active = getActiveDraft();
   const badge = el('draftStatusBadge');
   if (active) {
     badge.textContent = active.status.replace('_', ' ');
     badge.className = `status-tag status-${active.status}`;
     badge.classList.remove('hidden');
+    el('mobileSummaryTitle').textContent = `#${active.id} · ${active.title}`;
   } else {
     badge.classList.add('hidden');
+    el('mobileSummaryTitle').textContent = 'No draft selected';
   }
 }
 
@@ -233,6 +343,8 @@ function populateDraftForm() {
   if (!draft) {
     img.classList.add('hidden');
     empty.classList.remove('hidden');
+    el('mobileSummaryThumb').classList.add('hidden');
+    el('mobileSummaryEmpty').classList.remove('hidden');
     saveBtn.disabled = true;
     dlBtn.classList.add('disabled');
     dlBtn.href = '#';
@@ -243,6 +355,7 @@ function populateDraftForm() {
     el('fieldCompanyName').value = state.status?.companyDefaults?.company_name || '';
     el('fieldCompanyTagline').value = state.status?.companyDefaults?.company_tagline || '';
     el('fieldCompanyContact').value = state.status?.companyDefaults?.company_contact || '';
+    setDirty(false);
     updateLineCounter();
     updateApproveButtons();
     return;
@@ -255,6 +368,7 @@ function populateDraftForm() {
   el('fieldCompanyName').value = draft.company_name || '';
   el('fieldCompanyTagline').value = draft.company_tagline || '';
   el('fieldCompanyContact').value = draft.company_contact || '';
+  setDirty(false);
   updateLineCounter();
 
   saveBtn.disabled = false;
@@ -270,18 +384,39 @@ function loadPosterPreview(draftId) {
   const img = el('posterPreview');
   const empty = el('previewEmpty');
   const shimmer = el('previewShimmer');
+  const mobThumb = el('mobileSummaryThumb');
+  const mobEmpty = el('mobileSummaryEmpty');
+  const url = `/api/drafts/${draftId}/poster.png?t=${Date.now()}`;
 
   empty.classList.add('hidden');
   shimmer.classList.remove('hidden');
   img.onload = () => {
     shimmer.classList.add('hidden');
     img.classList.remove('hidden');
+    mobThumb.src = url;
+    mobThumb.classList.remove('hidden');
+    mobEmpty.classList.add('hidden');
   };
   img.onerror = () => {
     shimmer.classList.add('hidden');
     showToast('Failed to render poster PNG. Check server logs.', true);
   };
-  img.src = `/api/drafts/${draftId}/poster.png?t=${Date.now()}`;
+  img.src = url;
+}
+
+function updateFilterPillCounts() {
+  const c = state.counts;
+  const map = {
+    ready: c.ready,
+    saved: c.saved,
+    opted_out: c.opted_out,
+    manual_excluded: c.manual_excluded,
+    total: c.total,
+  };
+  document.querySelectorAll('.pill-n[data-count]').forEach((node) => {
+    const key = node.dataset.count;
+    node.textContent = String(map[key] ?? 0);
+  });
 }
 
 function renderContacts() {
@@ -290,57 +425,66 @@ function renderContacts() {
   el('kpiSaved').textContent = String(c.saved);
   el('kpiExcluded').textContent = String(c.opted_out + c.manual_excluded);
   el('kpiReady').textContent = String(c.ready);
+  updateFilterPillCounts();
 
-  const tbody = el('contactsTbody');
+  const list = el('contactsList');
   if (state.contacts.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No contacts match the current filter.</td></tr>';
+    const emptyMsg = state.search
+      ? `No contacts match "${state.search}".`
+      : state.filter === 'ready'
+        ? 'No unsaved recipients ready yet. Add a test number or capture a webhook sender.'
+        : 'No contacts in this category.';
+    list.innerHTML = `<div class="list-empty">${escapeHtml(emptyMsg)}</div>`;
     updateApproveButtons();
     return;
   }
 
-  tbody.innerHTML = state.contacts
+  list.innerHTML = state.contacts
     .map((contact) => {
       const checked = contact.status === 'ready' ? 'checked' : '';
       const disabled = contact.status === 'saved' || contact.status === 'opted_out' ? 'disabled' : '';
-      const displayId = contact.phone ? `+${contact.phone}` : contact.bsuid || '—';
-      const subBadges = [];
-      if (contact.is_bsuid_only) subBadges.push('<span class="bsuid-tag">BSUID</span>');
-      if (contact.username) subBadges.push(`<span class="meta-hint">@${escapeHtml(contact.username)}</span>`);
+      const displayId = contact.phone ? formatPhone(contact.phone) : contact.bsuid || '—';
+
+      const subTags = [];
+      if (contact.is_bsuid_only) subTags.push('<span class="bsuid-tag">BSUID</span>');
+      if (contact.username) subTags.push(`<span class="meta-hint">@${escapeHtml(contact.username)}</span>`);
 
       const actions = [];
       if (contact.status === 'opted_out') {
         actions.push(
-          `<button type="button" class="btn btn-ghost btn-sm" data-action="opt-in" data-id="${contact.id}">Opt In</button>`,
+          `<button type="button" class="btn btn-ghost btn-xs" data-action="opt-in" data-id="${contact.id}">Opt In</button>`,
         );
       }
       if (contact.source === 'manual_test') {
         actions.push(
-          `<button type="button" class="btn btn-danger-ghost" data-action="delete" data-id="${contact.id}">Remove</button>`,
+          `<button type="button" class="btn-danger-ghost" data-action="delete" data-id="${contact.id}">Remove</button>`,
         );
       }
 
       return `
-        <tr>
-          <td class="col-check">
-            <input
-              type="checkbox"
-              data-action="toggle-exclude"
-              data-id="${contact.id}"
-              ${checked}
-              ${disabled}
-              aria-label="Include ${escapeHtml(displayId)}"
-            />
-          </td>
-          <td>
-            <div class="id-cell">
-              <span class="mono">${escapeHtml(displayId)}</span>
-              ${subBadges.length ? `<div style="display:flex;gap:5px;align-items:center;">${subBadges.join('')}</div>` : ''}
-            </div>
-          </td>
-          <td>${escapeHtml(contact.display_name || '—')}</td>
-          <td><span class="status-tag status-${contact.status}">${contact.status.replace('_', ' ')}</span></td>
-          <td class="col-actions">${actions.join(' ')}</td>
-        </tr>
+        <div class="list-row contacts-grid">
+          <div class="cell-center cell-check-area">
+            <label class="check-hit" title="${disabled ? 'Cannot override saved/opted-out contact' : 'Include in broadcast'}">
+              <input
+                type="checkbox"
+                data-action="toggle-exclude"
+                data-id="${contact.id}"
+                ${checked}
+                ${disabled}
+                aria-label="Include ${escapeHtml(displayId)}"
+              />
+            </label>
+          </div>
+          <div class="id-stack cell-id-area">
+            <span class="mono">${escapeHtml(displayId)}</span>
+            ${subTags.length ? `<div class="sub-tags">${subTags.join('')}</div>` : ''}
+          </div>
+          <div class="cell-name-area">${escapeHtml(contact.display_name || '—')}</div>
+          <div class="cell-status-area">
+            <span class="status-tag status-${contact.status}">${contact.status.replace('_', ' ')}</span>
+          </div>
+          <div class="cell-right cell-action-area">${actions.join('')}</div>
+        </div>
       `;
     })
     .join('');
@@ -363,8 +507,8 @@ function renderLogsPayload(payload) {
     const pct = broadcast.total > 0 ? Math.round((broadcast.processed / broadcast.total) * 100) : 0;
     el('progressFill').style.width = `${pct}%`;
     el('progressLabel').textContent = broadcast.running
-      ? `Sending to ${broadcast.currentRecipient || '…'}`
-      : `Completed (${broadcast.sent} sent, ${broadcast.failed} failed)`;
+      ? `Sending to ${formatPhone(broadcast.currentRecipient) || broadcast.currentRecipient || '…'}`
+      : `Finished · ${broadcast.sent} sent, ${broadcast.failed} failed`;
     el('progressStats').textContent = `${broadcast.processed} / ${broadcast.total}`;
   } else {
     progressWrap.classList.add('hidden');
@@ -372,29 +516,33 @@ function renderLogsPayload(payload) {
 
   if (summary && summary.total > 0) {
     el('logSummaryText').textContent =
-      `Total ${summary.total} · Sent ${summary.sent} · Delivered ${summary.delivered} · Read ${summary.read} · Failed ${summary.failed}`;
+      `Sent ${summary.sent} · Delivered ${summary.delivered} · Read ${summary.read} · Failed ${summary.failed}`;
   } else {
-    el('logSummaryText').textContent = 'No sends yet for this draft.';
+    el('logSummaryText').textContent = 'No sends recorded for this draft.';
   }
 
-  const tbody = el('logsTbody');
+  const list = el('logsList');
   if (!logs || logs.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No delivery attempts recorded for this draft.</td></tr>';
+    list.innerHTML = '<div class="list-empty">No delivery attempts recorded for this draft.</div>';
   } else {
-    tbody.innerHTML = logs
+    list.innerHTML = logs
       .map((row) => {
-        const errDetails =
+        const displayRec = /^\d{7,15}$/.test(row.recipient_identifier)
+          ? formatPhone(row.recipient_identifier)
+          : row.recipient_identifier;
+
+        const details =
           row.status === 'failed'
             ? `${row.error_code ? `[${escapeHtml(row.error_code)}] ` : ''}${escapeHtml(row.error_message || 'Failed')}${row.error_hint ? `<span class="error-hint">${escapeHtml(row.error_hint)}</span>` : ''}`
-            : escapeHtml(row.wa_message_id || '—');
+            : `<span class="mono">${escapeHtml(row.wa_message_id || '—')}</span>`;
 
         return `
-          <tr>
-            <td class="mono">${escapeHtml(row.recipient_identifier)}</td>
-            <td><span class="status-tag status-${row.status}">${row.status}</span></td>
-            <td>${errDetails}</td>
-            <td class="meta-hint">${formatTime(row.attempted_at)}</td>
-          </tr>
+          <div class="list-row logs-grid">
+            <div class="mono log-rec">${escapeHtml(displayRec)}</div>
+            <div class="log-status"><span class="status-tag status-${row.status}">${row.status}</span></div>
+            <div class="log-msg">${details}</div>
+            <div class="cell-right meta-hint log-time">${formatTime(row.attempted_at)}</div>
+          </div>
         `;
       })
       .join('');
@@ -422,6 +570,15 @@ async function loadContacts() {
   renderContacts();
 }
 
+async function loadMockSavedIntoDrawer() {
+  try {
+    const res = await apiFetch('/api/google/mock-saved');
+    el('mockSavedTextarea').value = (res.phones || []).join('\n');
+  } catch {
+    // Non-blocking
+  }
+}
+
 async function loadDrafts(selectId = null) {
   const data = await apiFetch('/api/drafts');
   state.drafts = data.drafts || [];
@@ -437,7 +594,7 @@ async function loadDrafts(selectId = null) {
 
 async function loadLogs() {
   if (!state.activeDraftId) {
-    el('logsTbody').innerHTML = '<tr><td colspan="4" class="empty-cell">Select or generate a draft.</td></tr>';
+    el('logsList').innerHTML = '<div class="list-empty">Select or generate a draft first.</div>';
     el('logSummaryText').textContent = 'No draft selected.';
     el('progressWrap').classList.add('hidden');
     return;
@@ -470,44 +627,92 @@ function stopPolling() {
   }
 }
 
+function openSettingsDrawer() {
+  el('settingsBackdrop').classList.remove('hidden');
+  syncBodyScrollLock();
+  loadMockSavedIntoDrawer();
+}
+
+function closeSettingsDrawer() {
+  el('settingsBackdrop').classList.add('hidden');
+  syncBodyScrollLock();
+}
+
+function openConfirmModal(resume = false) {
+  const draft = getActiveDraft();
+  if (!draft) return;
+
+  state.pendingResume = resume;
+  const sendMode = getSelectedSendMode();
+  const isDry = Boolean(state.status?.dryRun);
+
+  el('modalThumb').src = `/api/drafts/${draft.id}/poster.png?t=${Date.now()}`;
+  el('modalDraftTitle').textContent = `#${draft.id} — ${draft.title}`;
+  el('modalRecipientCount').textContent = resume
+    ? 'Remaining / failed only'
+    : `${state.counts.ready} unsaved`;
+  el('modalSendMode').textContent =
+    sendMode === 'template'
+      ? `Template (${el('templateNameInput').value.trim() || state.status.whatsapp.templateName})`
+      : 'Image (24h Window)';
+
+  el('modalEnvBadge').textContent = isDry ? 'DRY RUN' : 'LIVE SEND';
+  el('modalEnvBadge').className = isDry ? 'env-badge env-dry' : 'env-badge env-live';
+  el('confirmTitle').textContent = resume ? 'Resume Failed / Remaining' : 'Confirm Poster Broadcast';
+
+  el('confirmModal').classList.remove('hidden');
+  syncBodyScrollLock();
+}
+
+function closeConfirmModal() {
+  el('confirmModal').classList.add('hidden');
+  syncBodyScrollLock();
+}
+
 async function handleGenerateDraft() {
   const topic = el('topicInput').value.trim();
   if (state.genMode === 'article' && !topic) {
+    setActiveTab('compose');
     showToast('Enter a topic for your custom article draft.', true);
     el('topicInput').focus();
     return;
   }
 
-  const btn = el('btnGenerateDraft');
+  const genBtn = el('btnGenerateDraft');
   const quickBtn = el('btnQuickDraft');
-  btn.disabled = true;
+  const emptyBtn = el('btnEmptyGenerate');
+  genBtn.disabled = true;
   quickBtn.disabled = true;
-  btn.textContent = 'Generating…';
+  emptyBtn.disabled = true;
 
   try {
     const res = await apiFetch('/api/drafts/generate', {
       method: 'POST',
       body: JSON.stringify({ mode: state.genMode, topic }),
     });
-    const sourceLabel = res.generationMeta?.source === 'mock' ? ' (sample mode)' : ` (${res.generationMeta?.model})`;
+    const sourceLabel =
+      res.generationMeta?.source === 'mock' ? ' (sample mode)' : ` (${res.generationMeta?.model})`;
     showToast(`Draft #${res.draft.id} created${sourceLabel}.`);
+    setActiveTab('compose');
     await loadDrafts(res.draft.id);
   } catch (err) {
     showToast(err.message, true);
   } finally {
-    btn.disabled = false;
+    genBtn.disabled = false;
     quickBtn.disabled = false;
-    btn.textContent = 'Regenerate with AI';
+    emptyBtn.disabled = false;
   }
 }
 
 async function handleSaveDraft(e) {
-  e.preventDefault();
+  if (e) e.preventDefault();
   const draft = getActiveDraft();
   if (!draft) return;
 
   const btn = el('btnSaveDraft');
   btn.disabled = true;
+  btn.textContent = 'Saving…';
+
   try {
     const res = await apiFetch(`/api/drafts/${draft.id}`, {
       method: 'PATCH',
@@ -524,44 +729,16 @@ async function handleSaveDraft(e) {
 
     const idx = state.drafts.findIndex((d) => d.id === draft.id);
     if (idx !== -1) state.drafts[idx] = res.draft;
+    setDirty(false);
     renderDraftSelector();
     loadPosterPreview(draft.id);
-    showToast(res.mediaInvalidated ? 'Draft saved & poster re-rendered.' : 'Draft caption updated.');
+    showToast(res.mediaInvalidated ? 'Saved & poster re-rendered.' : 'Caption updated.');
   } catch (err) {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
+    btn.textContent = 'Save & Re-render';
   }
-}
-
-function openConfirmModal(resume = false) {
-  const draft = getActiveDraft();
-  if (!draft) return;
-
-  state.pendingResume = resume;
-  const sendMode = getSelectedSendMode();
-  const isDry = Boolean(state.status?.dryRun);
-
-  el('modalThumb').src = `/api/drafts/${draft.id}/poster.png?t=${Date.now()}`;
-  el('modalDraftTitle').textContent = `#${draft.id} — ${draft.title}`;
-  el('modalRecipientCount').textContent = resume
-    ? `Remaining / failed only (from ${state.counts.ready} ready)`
-    : `${state.counts.ready}`;
-  el('modalSendMode').textContent =
-    sendMode === 'template'
-      ? `Template: ${el('templateNameInput').value.trim() || state.status.whatsapp.templateName}`
-      : 'Image (24h Test Window)';
-
-  const envBadge = el('modalEnvBadge');
-  envBadge.textContent = isDry ? 'DRY RUN' : 'LIVE SEND';
-  envBadge.className = isDry ? 'pill pill-dry' : 'pill pill-live';
-
-  el('confirmTitle').textContent = resume ? 'Resume Failed / Remaining Sends' : 'Confirm Poster Broadcast';
-  el('confirmModal').classList.remove('hidden');
-}
-
-function closeConfirmModal() {
-  el('confirmModal').classList.add('hidden');
 }
 
 async function executeBroadcast() {
@@ -587,6 +764,7 @@ async function executeBroadcast() {
     }
 
     showToast(`Broadcast started for ${res.job.total} contact(s).`);
+    setActiveTab('send');
     await loadStatus();
     await loadLogs();
     startPolling();
@@ -596,7 +774,6 @@ async function executeBroadcast() {
 }
 
 async function bootstrap() {
-  // Handle Google OAuth callback query flags
   const params = new URLSearchParams(window.location.search);
   const googleResult = params.get('google');
   if (googleResult === 'connected') {
@@ -621,6 +798,26 @@ async function bootstrap() {
 function bindEvents() {
   el('alertBannerClose').addEventListener('click', hideBanner);
 
+  // Tabs (desktop & mobile share one handler)
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('[data-goto-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.gotoTab));
+  });
+
+  el('btnJumpToSend').addEventListener('click', () => setActiveTab('send'));
+
+  // Settings drawer
+  el('btnOpenSettings').addEventListener('click', openSettingsDrawer);
+  el('btnAudienceSettings').addEventListener('click', openSettingsDrawer);
+  el('btnCloseSettings').addEventListener('click', closeSettingsDrawer);
+  el('settingsBackdrop').addEventListener('click', (e) => {
+    if (e.target === el('settingsBackdrop')) closeSettingsDrawer();
+  });
+
+  // Draft selector
   el('draftSelect').addEventListener('change', async (e) => {
     state.activeDraftId = e.target.value ? Number(e.target.value) : null;
     renderDraftSelector();
@@ -628,6 +825,7 @@ function bindEvents() {
     await loadLogs();
   });
 
+  // Generator mode switch
   document.querySelectorAll('[data-gen-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.genMode = btn.dataset.genMode;
@@ -640,23 +838,53 @@ function bindEvents() {
   el('btnQuickDraft').addEventListener('click', handleGenerateDraft);
   el('btnEmptyGenerate').addEventListener('click', handleGenerateDraft);
 
-  el('fieldBody').addEventListener('input', updateLineCounter);
+  // Draft editor dirty tracking
+  [
+    'fieldBadge',
+    'fieldTitle',
+    'fieldBody',
+    'fieldCaption',
+    'fieldCompanyName',
+    'fieldCompanyTagline',
+    'fieldCompanyContact',
+  ].forEach((id) => {
+    el(id).addEventListener('input', () => {
+      if (getActiveDraft()) setDirty(true);
+      if (id === 'fieldBody') updateLineCounter();
+    });
+  });
+
   el('draftForm').addEventListener('submit', handleSaveDraft);
 
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeSettingsDrawer();
+      closeConfirmModal();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (state.activeTab === 'compose' && getActiveDraft()) {
+        e.preventDefault();
+        handleSaveDraft();
+      }
+    }
+  });
+
+  // Google Sync & Disconnect
   el('btnSyncContacts').addEventListener('click', async () => {
     const btn = el('btnSyncContacts');
     btn.disabled = true;
     btn.textContent = 'Syncing…';
     try {
       const res = await apiFetch('/api/google/sync', { method: 'POST' });
-      showToast(`Synced ${res.uniquePhones} unique phone numbers from Google Contacts.`);
+      showToast(`Synced ${res.uniquePhones} unique phone number(s).`);
       await loadStatus();
       await loadContacts();
     } catch (err) {
       showToast(err.message, true);
       await loadStatus();
     } finally {
-      btn.textContent = 'Sync Contacts';
+      btn.textContent = 'Sync Now';
       btn.disabled = !state.status?.google?.connected;
     }
   });
@@ -672,6 +900,7 @@ function bindEvents() {
     }
   });
 
+  // Cron toggle switch
   el('btnToggleCron').addEventListener('click', async () => {
     if (!state.status) return;
     try {
@@ -688,43 +917,7 @@ function bindEvents() {
     }
   });
 
-  // Drawers
-  el('btnToggleAddManual').addEventListener('click', () => {
-    el('manualContactForm').classList.toggle('hidden');
-  });
-
-  el('btnToggleMockSaved').addEventListener('click', async () => {
-    const form = el('mockSavedForm');
-    form.classList.toggle('hidden');
-    if (!form.classList.contains('hidden')) {
-      try {
-        const res = await apiFetch('/api/google/mock-saved');
-        el('mockSavedTextarea').value = (res.phones || []).join('\n');
-      } catch (err) {
-        showToast(err.message, true);
-      }
-    }
-  });
-
-  el('manualContactForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const phone = el('manualPhoneInput').value.trim();
-      const display_name = el('manualNameInput').value.trim();
-      const res = await apiFetch('/api/contacts/manual', {
-        method: 'POST',
-        body: JSON.stringify({ phone, display_name: display_name || undefined }),
-      });
-      el('manualPhoneInput').value = '';
-      el('manualNameInput').value = '';
-      el('manualContactForm').classList.add('hidden');
-      showToast(res.created ? `Added +${res.contact.phone}.` : `Updated +${res.contact.phone}.`);
-      await loadContacts();
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  });
-
+  // Mock Saved List
   el('mockSavedForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -756,7 +949,39 @@ function bindEvents() {
     }
   });
 
-  // Filters & Search
+  // Manual test contact form
+  el('btnToggleAddManual').addEventListener('click', () => {
+    const form = el('manualContactForm');
+    form.classList.toggle('hidden');
+    if (!form.classList.contains('hidden')) {
+      el('manualPhoneInput').focus();
+    }
+  });
+
+  el('btnCloseManual').addEventListener('click', () => {
+    el('manualContactForm').classList.add('hidden');
+  });
+
+  el('manualContactForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const phone = el('manualPhoneInput').value.trim();
+      const display_name = el('manualNameInput').value.trim();
+      const res = await apiFetch('/api/contacts/manual', {
+        method: 'POST',
+        body: JSON.stringify({ phone, display_name: display_name || undefined }),
+      });
+      el('manualPhoneInput').value = '';
+      el('manualNameInput').value = '';
+      el('manualContactForm').classList.add('hidden');
+      showToast(`${res.created ? 'Added' : 'Updated'} ${formatPhone(res.contact.phone)}.`);
+      await loadContacts();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  // Filters & search
   el('filterPills').addEventListener('click', async (e) => {
     const pill = e.target.closest('[data-filter]');
     if (!pill) return;
@@ -767,23 +992,32 @@ function bindEvents() {
 
   let searchTimer = null;
   el('searchInput').addEventListener('input', (e) => {
+    const val = e.target.value;
+    el('btnClearSearch').classList.toggle('hidden', !val);
     clearTimeout(searchTimer);
     searchTimer = setTimeout(async () => {
-      state.search = e.target.value;
+      state.search = val;
       await loadContacts();
     }, 180);
   });
 
-  // Contact table delegation
-  el('contactsTbody').addEventListener('change', async (e) => {
+  el('btnClearSearch').addEventListener('click', async () => {
+    el('searchInput').value = '';
+    el('btnClearSearch').classList.add('hidden');
+    state.search = '';
+    await loadContacts();
+    el('searchInput').focus();
+  });
+
+  // Contact row actions
+  el('contactsList').addEventListener('change', async (e) => {
     const checkbox = e.target.closest('input[data-action="toggle-exclude"]');
     if (!checkbox) return;
     const id = Number(checkbox.dataset.id);
-    const manuallyExcluded = !checkbox.checked;
     try {
       await apiFetch(`/api/contacts/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ manually_excluded: manuallyExcluded }),
+        body: JSON.stringify({ manually_excluded: !checkbox.checked }),
       });
       await loadContacts();
     } catch (err) {
@@ -792,7 +1026,7 @@ function bindEvents() {
     }
   });
 
-  el('contactsTbody').addEventListener('click', async (e) => {
+  el('contactsList').addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -834,7 +1068,7 @@ function bindEvents() {
           templateLang: el('templateLangInput').value.trim() || undefined,
         }),
       });
-      showToast(`${res.dryRun ? '[DRY RUN] ' : ''}Test poster sent to +${res.to}.`);
+      showToast(`${res.dryRun ? '[DRY RUN] ' : ''}Test sent to ${formatPhone(res.to)}.`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -842,14 +1076,17 @@ function bindEvents() {
     }
   });
 
-  // Broadcast modal
+  // Confirm broadcast modal
   el('btnApproveSend').addEventListener('click', () => openConfirmModal(false));
   el('btnResumeSend').addEventListener('click', () => openConfirmModal(true));
   el('btnCancelModal').addEventListener('click', closeConfirmModal);
   el('btnModalCancel').addEventListener('click', closeConfirmModal);
+  el('confirmModal').addEventListener('click', (e) => {
+    if (e.target === el('confirmModal')) closeConfirmModal();
+  });
   el('btnModalConfirm').addEventListener('click', executeBroadcast);
 
-  // Login modal
+  // Admin password login
   el('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = el('loginError');
@@ -861,6 +1098,7 @@ function bindEvents() {
       });
       el('loginPasswordInput').value = '';
       el('loginModal').classList.add('hidden');
+      syncBodyScrollLock();
       await bootstrap();
     } catch (err) {
       errEl.textContent = err.message;
