@@ -28,6 +28,16 @@ const state = {
 
 const el = (id) => document.getElementById(id);
 
+function haptic(ms = 10) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // Unsupported
+  }
+}
+
 /* Theme Management (Light / Dark + dynamic mobile theme-color) */
 function applyTheme(theme) {
   const isDark = theme === 'dark';
@@ -36,7 +46,7 @@ function applyTheme(theme) {
   el('iconMoon').classList.toggle('hidden', isDark);
   const meta = el('metaThemeColor');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#09090b' : '#ffffff');
+    meta.setAttribute('content', isDark ? '#0b0f17' : '#ffffff');
   }
   try {
     localStorage.setItem('pb_theme', isDark ? 'dark' : 'light');
@@ -280,8 +290,8 @@ function updateApproveButtons() {
 
   const btnSend = el('btnApproveSend');
   btnSend.textContent = running
-    ? 'Broadcast in Progress…'
-    : `Approve & Send to ${pluralize(ready, 'Contact', 'Contacts')}`;
+    ? 'Broadcast in progress…'
+    : `Approve & send to ${pluralize(ready, 'contact', 'contacts')}`;
   btnSend.disabled = !draft || ready === 0 || running;
 
   el('btnTestAdmin').disabled = !draft || running;
@@ -513,12 +523,23 @@ function renderContacts() {
 
   const list = el('contactsList');
   if (state.contacts.length === 0) {
-    const emptyMsg = state.search
-      ? `No contacts match "${state.search}".`
-      : state.filter === 'ready'
-        ? 'No unsaved recipients ready yet. Add a test number or capture a webhook sender.'
-        : 'No contacts in this category.';
-    list.innerHTML = `<div class="list-empty">${escapeHtml(emptyMsg)}</div>`;
+    if (state.search) {
+      list.innerHTML = `
+        <div class="list-empty">
+          <span>No contacts match "${escapeHtml(state.search)}".</span>
+          <button type="button" class="btn btn-secondary btn-xs" data-empty-action="clear-search">Clear search</button>
+        </div>
+      `;
+    } else if (state.filter === 'ready') {
+      list.innerHTML = `
+        <div class="list-empty">
+          <span>No unsaved recipients ready yet.</span>
+          <button type="button" class="btn btn-primary btn-xs" data-empty-action="add-test">+ Add test contact</button>
+        </div>
+      `;
+    } else {
+      list.innerHTML = '<div class="list-empty"><span>No contacts in this category.</span></div>';
+    }
     updateApproveButtons();
     return;
   }
@@ -633,7 +654,15 @@ function renderLogsPayload(payload) {
   }
 
   if (state.status) {
+    const wasRunning = Boolean(state.status.broadcast?.running);
     state.status.broadcast = broadcast;
+    if (wasRunning && broadcast && !broadcast.running && broadcast.draftId === state.activeDraftId) {
+      haptic(14);
+      showToast(
+        `Broadcast finished: ${broadcast.sent} sent${broadcast.failed ? `, ${broadcast.failed} failed` : ''}.`,
+        broadcast.failed > 0,
+      );
+    }
   }
   updateApproveButtons();
 }
@@ -812,12 +841,13 @@ async function handleSaveDraft(e) {
     setDirty(false);
     renderDraftSelector();
     loadPosterPreview(draft.id);
+    haptic(10);
     showToast(res.mediaInvalidated ? 'Saved & poster re-rendered.' : 'Caption updated.', false, 2400);
   } catch (err) {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Save & Re-render';
+    btn.textContent = 'Save & re-render';
   }
 }
 
@@ -998,11 +1028,15 @@ function bindEvents() {
     }
   });
 
-  // Cron toggle switch
+  // Cron toggle switch (Optimistic UI with rollback on error)
   el('btnToggleCron').addEventListener('click', async () => {
     if (!state.status) return;
+    const prev = Boolean(state.status.scheduler.enabled);
+    const next = !prev;
+    state.status.scheduler.enabled = next;
+    renderStatus();
+    haptic(8);
     try {
-      const next = !state.status.scheduler.enabled;
       const res = await apiFetch('/api/scheduler/toggle', {
         method: 'POST',
         body: JSON.stringify({ enabled: next }),
@@ -1011,6 +1045,8 @@ function bindEvents() {
       renderStatus();
       showToast(`Weekly draft scheduler ${next ? 'enabled' : 'disabled'}.`, false, 2400);
     } catch (err) {
+      state.status.scheduler.enabled = prev;
+      renderStatus();
       showToast(err.message, true);
     }
   });
@@ -1107,24 +1143,61 @@ function bindEvents() {
     el('searchInput').focus();
   });
 
-  // Contact row actions
+  // Contact row actions (Optimistic checkbox toggle + empty state CTAs)
   el('contactsList').addEventListener('change', async (e) => {
     const checkbox = e.target.closest('input[data-action="toggle-exclude"]');
     if (!checkbox) return;
     const id = Number(checkbox.dataset.id);
+    const manuallyExcluded = !checkbox.checked;
+    const prevCounts = { ...state.counts };
+    const target = state.contacts.find((c) => c.id === id);
+
+    // Optimistic update for < 400ms Doherty threshold feel
+    if (target) {
+      if (manuallyExcluded && target.status === 'ready') {
+        target.status = 'manual_excluded';
+        state.counts.ready = Math.max(0, state.counts.ready - 1);
+        state.counts.manual_excluded += 1;
+      } else if (!manuallyExcluded && target.status === 'manual_excluded') {
+        target.status = 'ready';
+        state.counts.manual_excluded = Math.max(0, state.counts.manual_excluded - 1);
+        state.counts.ready += 1;
+      }
+      el('kpiReady').textContent = String(state.counts.ready);
+      el('kpiExcluded').textContent = String(state.counts.opted_out + state.counts.manual_excluded);
+      updateFilterPillCounts();
+      updateApproveButtons();
+      haptic(8);
+    }
+
     try {
       await apiFetch(`/api/contacts/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ manually_excluded: !checkbox.checked }),
+        body: JSON.stringify({ manually_excluded: manuallyExcluded }),
       });
       await loadContacts();
     } catch (err) {
+      state.counts = prevCounts;
       showToast(err.message, true);
       await loadContacts();
     }
   });
 
   el('contactsList').addEventListener('click', async (e) => {
+    const emptyBtn = e.target.closest('button[data-empty-action]');
+    if (emptyBtn) {
+      if (emptyBtn.dataset.emptyAction === 'clear-search') {
+        el('searchInput').value = '';
+        el('btnClearSearch').classList.add('hidden');
+        state.search = '';
+        await loadContacts();
+      } else if (emptyBtn.dataset.emptyAction === 'add-test') {
+        el('manualContactForm').classList.remove('hidden');
+        el('manualPhoneInput').focus();
+      }
+      return;
+    }
+
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -1134,9 +1207,11 @@ function bindEvents() {
           method: 'PATCH',
           body: JSON.stringify({ opted_out: false }),
         });
+        haptic(8);
         showToast('Contact opted back in.', false, 2400);
       } else if (btn.dataset.action === 'delete') {
         await apiFetch(`/api/contacts/${id}`, { method: 'DELETE' });
+        haptic(8);
         showToast('Test contact removed.', false, 2400);
       }
       await loadContacts();

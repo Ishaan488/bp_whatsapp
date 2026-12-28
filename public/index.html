@@ -12,7 +12,7 @@
           var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
           document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
           var m = document.getElementById('metaThemeColor');
-          if (m) m.setAttribute('content', dark ? '#09090b' : '#ffffff');
+          if (m) m.setAttribute('content', dark ? '#0b0f17' : '#ffffff');
         } catch (e) {}
       })();
     </script>
@@ -65,7 +65,7 @@
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
-          <span>New Draft</span>
+          <span>New draft</span>
         </button>
       </div>
     </header>
@@ -97,7 +97,7 @@
               <div class="empty-monogram" aria-hidden="true">PB</div>
               <p class="empty-title">No poster draft yet</p>
               <p class="empty-copy">Generate an AI historical note or custom topic to render your 1080×1080 poster.</p>
-              <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate First Draft</button>
+              <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
             </div>
             <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
               <span class="shimmer-label">Rendering poster…</span>
@@ -197,8 +197,8 @@
               </button>
             </div>
 
-            <div id="topicRow" class="topic-row hidden">
-              <label for="topicInput" class="sr-only">Custom article topic</label>
+            <div id="topicRow" class="topic-row field hidden">
+              <label for="topicInput">Article topic</label>
               <input
                 id="topicInput"
                 type="text"
@@ -275,7 +275,7 @@
 
             <div class="editor-actions">
               <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
-                Save &amp; Re-render
+                Save &amp; re-render
               </button>
               <button type="button" class="btn btn-ghost step-link" data-goto-tab="audience">
                 Next: Audience →
@@ -293,8 +293,8 @@
                 <p class="card-subtitle">Webhook senders automatically diffed against saved contacts.</p>
               </div>
               <div class="head-actions">
-                <button id="btnToggleAddManual" type="button" class="btn btn-secondary btn-sm">+ Add Test</button>
-                <button id="btnAudienceSettings" type="button" class="btn btn-ghost btn-sm">Saved List</button>
+                <button id="btnToggleAddManual" type="button" class="btn btn-secondary btn-sm">+ Add test</button>
+                <button id="btnAudienceSettings" type="button" class="btn btn-ghost btn-sm">Saved list</button>
               </div>
             </div>
 
@@ -318,16 +318,24 @@
               </div>
             </div>
 
-            <!-- Inline Add Test Contact Form -->
+            <!-- Inline Add Test Contact Form (permanent labels above inputs) -->
             <form id="manualContactForm" class="inline-drawer hidden">
               <div class="drawer-head">
-                <span class="drawer-title">Add Test Contact</span>
+                <span class="drawer-title">Add test contact</span>
                 <button type="button" id="btnCloseManual" class="btn btn-ghost btn-xs">Close</button>
               </div>
               <div class="drawer-grid">
-                <input id="manualPhoneInput" type="tel" class="input" placeholder="+91 98765 43210" required />
-                <input id="manualNameInput" type="text" class="input" placeholder="Display name (optional)" />
-                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                <div class="field">
+                  <label for="manualPhoneInput">Phone number</label>
+                  <input id="manualPhoneInput" type="tel" class="input" placeholder="+91 98765 43210" required />
+                </div>
+                <div class="field">
+                  <label for="manualNameInput">Display name (optional)</label>
+                  <input id="manualNameInput" type="text" class="input" placeholder="Riya Sharma" />
+                </div>
+                <div class="field" style="justify-content: flex-end;">
+                  <button type="submit" class="btn btn-primary btn-sm">Add contact</button>
+                </div>
               </div>
             </form>
 
@@ -426,25 +434,27 @@
               </div>
             </div>
 
-            <div class="test-send-box">
-              <label for="adminTestPhoneInput" class="sr-only">Test phone number override</label>
-              <input
-                id="adminTestPhoneInput"
-                type="tel"
-                class="input"
-                placeholder="Test phone override (uses ADMIN_PHONE_NUMBER if blank)"
-              />
-              <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
-                Send Test to Me
-              </button>
+            <div class="field">
+              <label for="adminTestPhoneInput">Test phone override (optional)</label>
+              <div class="test-send-box">
+                <input
+                  id="adminTestPhoneInput"
+                  type="tel"
+                  class="input"
+                  placeholder="Uses ADMIN_PHONE_NUMBER if blank"
+                />
+                <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
+                  Send test to me
+                </button>
+              </div>
             </div>
 
             <div class="approve-actions">
               <button id="btnApproveSend" type="button" class="btn btn-primary btn-lg" disabled>
-                Approve &amp; Send to 0 Contacts
+                Approve &amp; send to 0 contacts
               </button>
               <button id="btnResumeSend" type="button" class="btn btn-secondary btn-lg hidden">
-                Resume Failed / Remaining
+                Resume failed / remaining
               </button>
             </div>
 
@@ -557,8 +567,8 @@
             <p id="googleSyncMeta" class="card-subtitle">Connect Google Contacts to automatically exclude saved numbers.</p>
             <div class="settings-actions">
               <a id="linkGoogleAuth" href="/auth/google" class="btn btn-primary btn-sm hidden">Connect Google</a>
-              <button id="btnSyncContacts" type="button" class="btn btn-secondary btn-sm">Sync Now</button>
-              <button id="btnGoogleDisconnect" type="button" class="btn btn-danger-outline btn-sm hidden">Disconnect</button>
+              <button id="btnSyncContacts" type="button" class="btn btn-secondary btn-sm">Sync now</button>
+              <button id="btnGoogleDisconnect" type="button" class="btn btn-danger-outline btn-sm hidden" style="margin-left: auto;">Disconnect</button>
             </div>
           </section>
 
