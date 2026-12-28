@@ -39,7 +39,7 @@ function envString(defaultValue = '') {
 }
 
 const configSchema = z.object({
-  PORT: envInt(3000, { min: 1, max: 65535 }),
+  PORT: envInt(3000, { min: 0, max: 65535 }),
   NODE_ENV: envString('development'),
   APP_BASE_URL: envString('http://localhost:3000'),
   DRY_RUN: envBool(true),

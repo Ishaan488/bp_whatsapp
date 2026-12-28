@@ -10,7 +10,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "fetch-fonts": "node scripts/fetch-fonts.js",
-    "test": "node --test tests"
+    "test": "node --test tests/phone.test.js tests/recipientDiff.test.js tests/webhook.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
