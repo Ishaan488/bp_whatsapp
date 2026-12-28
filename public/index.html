@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsApp AI Poster Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="wordmark">
+          <span class="wordmark-mark" aria-hidden="true"></span>
+          <span>Poster Briefing</span>
+        </div>
+        <div class="status-pills">
+          <span id="pillMode" class="pill pill-dry">DRY RUN</span>
+          <span id="pillSendMode" class="pill pill-neutral">Image 24h</span>
+          <span id="pillGoogle" class="pill pill-neutral">Google: Not Set</span>
+          <button id="btnToggleCron" type="button" class="pill pill-button" title="Toggle weekly draft scheduler">
+            Cron: Off
+          </button>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a id="linkGoogleAuth" href="/auth/google" class="btn btn-secondary hidden">Connect Google</a>
+        <button id="btnGoogleDisconnect" type="button" class="btn btn-ghost hidden">Disconnect Google</button>
+        <button id="btnSyncContacts" type="button" class="btn btn-secondary">Sync Contacts</button>
+        <button id="btnQuickDraft" type="button" class="btn btn-primary">New AI Draft</button>
+      </div>
+    </header>
+
+    <div id="alertBanner" class="banner hidden" role="alert">
+      <span id="alertBannerText"></span>
+      <div class="banner-actions">
+        <a id="alertBannerLink" href="/auth/google" class="btn btn-secondary btn-sm hidden">Reconnect</a>
+        <button id="alertBannerClose" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss">Dismiss</button>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <!-- LEFT COLUMN: DRAFT POSTER STUDIO -->
+      <section class="panel studio-panel" aria-label="Draft Poster Studio">
+        <div class="panel-header">
+          <div>
+            <h1 class="panel-title">Draft Poster Studio</h1>
+            <p class="panel-subtitle">Generate, refine, and visually verify before any send.</p>
+          </div>
+          <span id="draftStatusBadge" class="status-tag status-pending hidden">pending</span>
+        </div>
+
+        <div class="draft-selector-row">
+          <label for="draftSelect" class="sr-only">Select Draft</label>
+          <select id="draftSelect" class="input select-input">
+            <option value="">No drafts yet — generate your first AI draft</option>
+          </select>
+        </div>
+
+        <div class="generator-box">
+          <div class="segmented" role="tablist" aria-label="Generation mode">
+            <button type="button" class="seg-btn active" data-gen-mode="history" id="genModeHistory">
+              On This Day
+            </button>
+            <button type="button" class="seg-btn" data-gen-mode="article" id="genModeArticle">
+              Custom Topic / Article
+            </button>
+          </div>
+          <div id="topicRow" class="topic-row hidden">
+            <input
+              id="topicInput"
+              type="text"
+              class="input"
+              maxlength="160"
+              placeholder="e.g., Why small weekly updates retain clients longer"
+            />
+          </div>
+          <div class="generator-footer">
+            <span id="geminiHint" class="meta-hint">AI Engine: Checking...</span>
+            <button id="btnGenerateDraft" type="button" class="btn btn-olive-outline btn-sm">
+              Regenerate with AI
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-frame" id="previewFrame">
+          <div id="previewEmpty" class="preview-empty">
+            <p>Generate a draft to render your 1080×1080 editorial poster preview.</p>
+            <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate Sample Draft</button>
+          </div>
+          <div id="previewShimmer" class="preview-shimmer hidden">Rendering PNG poster…</div>
+          <img id="posterPreview" class="poster-img hidden" alt="Live poster preview" />
+        </div>
+
+        <form id="draftForm" class="draft-form">
+          <div class="form-row-two">
+            <div class="field">
+              <label for="fieldBadge">Badge Text</label>
+              <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="ON THIS DAY • DEC 28" />
+            </div>
+            <div class="field">
+              <label for="fieldTitle">Headline Title</label>
+              <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="Crisp headline" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="fieldBody">Poster Body Lines</label>
+              <span id="lineCounter" class="meta-hint">0 lines</span>
+            </div>
+            <textarea
+              id="fieldBody"
+              class="input textarea"
+              rows="6"
+              placeholder="One crisp sentence per line (4–6 lines work best)."
+            ></textarea>
+          </div>
+
+          <div class="field">
+            <label for="fieldCaption">WhatsApp Caption</label>
+            <textarea
+              id="fieldCaption"
+              class="input textarea"
+              rows="2"
+              placeholder="Short caption accompanying the image or template {{1}}."
+            ></textarea>
+          </div>
+
+          <details class="footer-details">
+            <summary>Company Footer Overrides</summary>
+            <div class="details-body">
+              <div class="field">
+                <label for="fieldCompanyName">Company Name</label>
+                <input id="fieldCompanyName" type="text" class="input" maxlength="120" />
+              </div>
+              <div class="form-row-two">
+                <div class="field">
+                  <label for="fieldCompanyTagline">Tagline</label>
+                  <input id="fieldCompanyTagline" type="text" class="input" maxlength="160" />
+                </div>
+                <div class="field">
+                  <label for="fieldCompanyContact">Contact Line</label>
+                  <input id="fieldCompanyContact" type="text" class="input" maxlength="160" />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="form-actions">
+            <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
+              Save &amp; Re-render Poster
+            </button>
+            <a id="btnDownloadPng" class="btn btn-secondary disabled" download="poster.png" href="#">
+              Download PNG
+            </a>
+          </div>
+        </form>
+      </section>
+
+      <!-- RIGHT COLUMN: RECIPIENTS & BROADCAST CONTROL -->
+      <div class="right-column">
+        <section class="panel" aria-label="Unsaved Recipients">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Unsaved Recipients</h2>
+              <p class="panel-subtitle">Auto-captured webhook senders diffed against saved contacts.</p>
+            </div>
+            <div class="header-tools">
+              <button id="btnToggleAddManual" type="button" class="btn btn-secondary btn-sm">+ Test Number</button>
+              <button id="btnToggleMockSaved" type="button" class="btn btn-ghost btn-sm">Mock Saved List</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">Total Captured</span>
+              <span id="kpiTotal" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Saved (Google)</span>
+              <span id="kpiSaved" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Opted Out / Manual</span>
+              <span id="kpiExcluded" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-box kpi-highlight">
+              <span class="kpi-label">Ready to Send</span>
+              <span id="kpiReady" class="kpi-value">0</span>
+            </div>
+          </div>
+
+          <!-- Inline drawers -->
+          <form id="manualContactForm" class="inline-drawer hidden">
+            <div class="drawer-title">Add Test Contact (<code>manual_test</code>)</div>
+            <div class="drawer-row">
+              <input id="manualPhoneInput" type="text" class="input" placeholder="+91 98765 43210" required />
+              <input id="manualNameInput" type="text" class="input" placeholder="Display name (optional)" />
+              <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </div>
+          </form>
+
+          <form id="mockSavedForm" class="inline-drawer hidden">
+            <div class="drawer-title">Test Mock List — Simulated Google Saved Numbers</div>
+            <p class="meta-hint">
+              Paste one phone number per line to simulate saved Google Contacts during local testing without OAuth.
+            </p>
+            <textarea
+              id="mockSavedTextarea"
+              class="input textarea"
+              rows="3"
+              placeholder="+91 98765 00001&#10;9876500002"
+            ></textarea>
+            <div class="drawer-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save Mock List</button>
+              <button id="btnClearMockSaved" type="button" class="btn btn-ghost btn-sm">Clear List</button>
+            </div>
+          </form>
+
+          <div class="filter-bar">
+            <div class="filter-pills" id="filterPills">
+              <button type="button" class="filter-pill active" data-filter="ready">Ready</button>
+              <button type="button" class="filter-pill" data-filter="saved">Saved</button>
+              <button type="button" class="filter-pill" data-filter="opted_out">Opted Out</button>
+              <button type="button" class="filter-pill" data-filter="manual_excluded">Manual</button>
+              <button type="button" class="filter-pill" data-filter="all">All</button>
+            </div>
+            <input id="searchInput" type="search" class="input search-input" placeholder="Search name, phone, BSUID…" />
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-check">Send</th>
+                  <th>Identifier</th>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="contactsTbody">
+                <tr>
+                  <td colspan="5" class="empty-cell">No contacts captured yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel broadcast-panel" aria-label="Broadcast Control">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Broadcast Control</h2>
+              <p class="panel-subtitle">Human approval required before every broadcast.</p>
+            </div>
+            <span id="broadcastModeTag" class="pill pill-dry">DRY RUN</span>
+          </div>
+
+          <div class="send-mode-grid">
+            <label class="mode-option">
+              <input type="radio" name="sendMode" value="image" checked />
+              <div>
+                <strong>Image (24h Test Window)</strong>
+                <span>Free-form image + caption for sandbox testing</span>
+              </div>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="sendMode" value="template" />
+              <div>
+                <strong>Approved Template (Prod)</strong>
+                <span>Cold-send outside 24h window via Meta template</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="templateFields" class="form-row-two hidden">
+            <div class="field">
+              <label for="templateNameInput">Template Name</label>
+              <input id="templateNameInput" type="text" class="input" placeholder="weekly_poster_note" />
+            </div>
+            <div class="field">
+              <label for="templateLangInput">Language Code</label>
+              <input id="templateLangInput" type="text" class="input" placeholder="en_US" />
+            </div>
+          </div>
+
+          <div class="admin-test-row">
+            <input
+              id="adminTestPhoneInput"
+              type="text"
+              class="input"
+              placeholder="Optional phone override for test send (uses ADMIN_PHONE_NUMBER if blank)"
+            />
+            <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
+              Send Test to Me
+            </button>
+          </div>
+
+          <div class="approve-row">
+            <button id="btnApproveSend" type="button" class="btn btn-primary btn-lg" disabled>
+              Approve &amp; Send to 0 Contacts
+            </button>
+            <button id="btnResumeSend" type="button" class="btn btn-olive-outline btn-lg hidden">
+              Resume Failed/Remaining
+            </button>
+          </div>
+
+          <!-- Progress bar -->
+          <div id="progressWrap" class="progress-wrap hidden">
+            <div class="progress-meta">
+              <span id="progressLabel">Sending…</span>
+              <span id="progressStats">0 / 0</span>
+            </div>
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Delivery logs -->
+          <div class="logs-section">
+            <div class="label-row">
+              <h3 class="sub-heading">Delivery Log</h3>
+              <span id="logSummaryText" class="meta-hint">No sends yet for this draft.</span>
+            </div>
+            <div class="table-wrap table-wrap-sm">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Recipient</th>
+                    <th>Status</th>
+                    <th>Details / Error Hint</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="logsTbody">
+                  <tr>
+                    <td colspan="4" class="empty-cell">No delivery attempts recorded for this draft.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Confirm Broadcast Modal -->
+    <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="confirmTitle">Confirm Poster Broadcast</h2>
+          <button id="btnCancelModal" type="button" class="btn btn-ghost btn-sm">Close</button>
+        </div>
+        <div class="modal-body">
+          <img id="modalThumb" class="modal-thumb" alt="Poster thumbnail" />
+          <div class="modal-meta">
+            <div class="modal-kv">
+              <span>Mode</span>
+              <span id="modalEnvBadge" class="pill pill-dry">DRY RUN</span>
+            </div>
+            <div class="modal-kv">
+              <span>Draft</span>
+              <strong id="modalDraftTitle">—</strong>
+            </div>
+            <div class="modal-kv">
+              <span>Recipients Ready</span>
+              <strong id="modalRecipientCount">0</strong>
+            </div>
+            <div class="modal-kv">
+              <span>Delivery Type</span>
+              <strong id="modalSendMode">Image (24h Test Window)</strong>
+            </div>
+          </div>
+        </div>
+        <p id="modalWarning" class="modal-note">
+          Already-sent contacts for this draft will automatically be skipped.
+        </p>
+        <div class="modal-footer">
+          <button id="btnModalCancel" type="button" class="btn btn-secondary">Cancel</button>
+          <button id="btnModalConfirm" type="button" class="btn btn-primary">Confirm &amp; Start Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Optional Admin Password Login Modal -->
+    <div id="loginModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <form id="loginForm" class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <h2 id="loginTitle">Admin Access</h2>
+        </div>
+        <p class="modal-note">Enter your <code>ADMIN_PASSWORD</code> to unlock the dashboard.</p>
+        <div class="field">
+          <label for="loginPasswordInput">Password</label>
+          <input id="loginPasswordInput" type="password" class="input" required autocomplete="current-password" />
+        </div>
+        <p id="loginError" class="inline-error hidden"></p>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
