@@ -202,7 +202,7 @@ export function createRepositories(db) {
       company_contact = '',
       illustration_prompt = null,
       bg_image_path = null,
-      bg_opacity = 0.14,
+      bg_opacity = 0.96,
       status = 'pending',
       now = new Date().toISOString(),
     }) {

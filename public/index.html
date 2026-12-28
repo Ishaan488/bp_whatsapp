@@ -311,22 +311,22 @@
 
                 <div class="field">
                   <div class="label-row">
-                    <label for="fieldIllustrationPrompt">Background illustration prompt</label>
-                    <span id="bgStatusHint" class="meta-hint">No image</span>
+                    <label for="fieldIllustrationPrompt">Real photo search or image URL</label>
+                    <span id="bgStatusHint" class="meta-hint">No photo</span>
                   </div>
                   <input
                     id="fieldIllustrationPrompt"
                     type="text"
                     class="input"
                     maxlength="400"
-                    placeholder="Minimalist subtle editorial illustration (text-free)"
+                    placeholder="e.g. Indian National Congress 1885 or https://..."
                   />
                   <div class="illustration-actions">
                     <button id="btnGenIllustration" type="button" class="btn btn-secondary btn-sm" disabled>
-                      Generate AI illustration
+                      Find real photo
                     </button>
                     <button id="btnUploadIllustration" type="button" class="btn btn-secondary btn-sm" disabled>
-                      Upload image
+                      Upload photo
                     </button>
                     <input
                       id="fileIllustrationInput"
@@ -342,16 +342,16 @@
 
                 <div class="field">
                   <div class="label-row">
-                    <label for="fieldBgOpacity">Background opacity</label>
-                    <span id="bgOpacityValue" class="meta-hint tabular">14%</span>
+                    <label for="fieldBgOpacity">Photo clarity</label>
+                    <span id="bgOpacityValue" class="meta-hint tabular">96%</span>
                   </div>
                   <input
                     id="fieldBgOpacity"
                     type="range"
-                    min="0"
-                    max="35"
-                    step="1"
-                    value="14"
+                    min="20"
+                    max="100"
+                    step="2"
+                    value="96"
                     class="range-input"
                   />
                 </div>

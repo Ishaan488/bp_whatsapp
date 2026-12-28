@@ -23,78 +23,96 @@ export const POSTER_THEMES = {
   charcoal_gold: {
     id: 'charcoal_gold',
     label: 'Charcoal Gold',
-    outerBg: '#141311',
-    headerText: '#f7f1e3',
-    pillBg: '#26221c',
-    pillBorder: '#57482d',
-    pillText: '#e6c37a',
-    cardBg: '#1e1c18',
-    cardBorder: '#353027',
-    accentBar: '#d8b062',
-    bodyText: '#f2ece0',
+    outerBg: '#121316',
+    headerText: '#faf6ed',
+    headerAccent: '#e2b455',
+    pillBg: '#232019',
+    pillBorder: '#5e4d2c',
+    pillText: '#ecc36d',
+    cardBg: '#1a1c21',
+    cardBorder: '#2e313a',
+    photoBg: '#101114',
+    photoBorder: '#343844',
+    bullet: '#e2b455',
+    leadText: '#ffffff',
+    bodyText: '#e7e2d8',
+    divider: '#2c2f38',
     footerBg: '#ffffff',
-    footerBorder: '#3d3528',
-    swatch: ['#141311', '#d8b062', '#f7f1e3'],
+    footerBorder: '#383b45',
+    swatch: ['#121316', '#e2b455', '#faf6ed'],
   },
   warm_paper: {
     id: 'warm_paper',
     label: 'Warm Paper',
-    outerBg: '#efe9dd',
-    headerText: '#231f1a',
-    pillBg: '#f9f5ec',
-    pillBorder: '#d3c2a4',
-    pillText: '#8f4f28',
-    cardBg: '#fcfaf4',
-    cardBorder: '#dfd4c1',
-    accentBar: '#b56534',
-    bodyText: '#2c261f',
+    outerBg: '#dfd4c1',
+    headerText: '#1f1914',
+    headerAccent: '#a83825',
+    pillBg: '#a83825',
+    pillBorder: '#8e2d1c',
+    pillText: '#fff9f2',
+    cardBg: '#fffdf9',
+    cardBorder: '#cabaa0',
+    photoBg: '#efe7d8',
+    photoBorder: '#d8cbb5',
+    bullet: '#a83825',
+    leadText: '#18130f',
+    bodyText: '#332a22',
+    divider: '#ece3d3',
     footerBg: '#ffffff',
-    footerBorder: '#dcd1be',
-    swatch: ['#efe9dd', '#b56534', '#231f1a'],
+    footerBorder: '#cabaa0',
+    swatch: ['#dfd4c1', '#a83825', '#1f1914'],
   },
   slate_minimal: {
     id: 'slate_minimal',
     label: 'Slate Minimal',
-    outerBg: '#eef2f6',
+    outerBg: '#d8e2ee',
     headerText: '#0f172a',
-    pillBg: '#ecfdf5',
-    pillBorder: '#a7f3d0',
-    pillText: '#065f46',
+    headerAccent: '#0f766e',
+    pillBg: '#0f172a',
+    pillBorder: '#1e293b',
+    pillText: '#f8fafc',
     cardBg: '#ffffff',
-    cardBorder: '#dbe3ec',
-    accentBar: '#059669',
-    bodyText: '#1e293b',
+    cardBorder: '#bfd0e2',
+    photoBg: '#eef3f8',
+    photoBorder: '#cbd8e6',
+    bullet: '#0f766e',
+    leadText: '#0f172a',
+    bodyText: '#263449',
+    divider: '#e8eef5',
     footerBg: '#ffffff',
-    footerBorder: '#d5dee8',
-    swatch: ['#eef2f6', '#059669', '#0f172a'],
+    footerBorder: '#bfd0e2',
+    swatch: ['#d8e2ee', '#0f766e', '#0f172a'],
   },
   festive_saffron: {
     id: 'festive_saffron',
     label: 'Festive Saffron',
-    outerBg: '#fbf5e9',
-    headerText: '#5e1722',
-    pillBg: '#fff0d6',
-    pillBorder: '#e8b96a',
-    pillText: '#9a4308',
+    outerBg: '#f0dec0',
+    headerText: '#5c131f',
+    headerAccent: '#c85a08',
+    pillBg: '#5c131f',
+    pillBorder: '#470d16',
+    pillText: '#fff6e6',
     cardBg: '#fffdf8',
-    cardBorder: '#ebd8b7',
-    accentBar: '#d97706',
-    bodyText: '#331c18',
+    cardBorder: '#dfc49a',
+    photoBg: '#f6ebd7',
+    photoBorder: '#e4cca4',
+    bullet: '#c85a08',
+    leadText: '#3b0c14',
+    bodyText: '#35201b',
+    divider: '#f1e4cd',
     footerBg: '#ffffff',
-    footerBorder: '#e7d2ae',
-    swatch: ['#fbf5e9', '#d97706', '#5e1722'],
+    footerBorder: '#dfc49a',
+    swatch: ['#f0dec0', '#c85a08', '#5c131f'],
   },
 };
 
 export const VALID_THEME_IDS = Object.keys(POSTER_THEMES);
 
-// Authentic Bajpai Printers brand accents
 const BRAND = {
-  red: '#be2623',
+  red: '#c22723',
   navy: '#233378',
-  ink: '#1e293b',
-  muted: '#64748b',
-  rule: '#d8dde6',
+  ink: '#1a202c',
+  rule: '#cbd5e1',
   cmyk: ['#f5d523', '#e5007e', '#00a3e0', '#18181b'],
 };
 
@@ -119,27 +137,35 @@ function hasDevanagari(text) {
 
 function getHeaderTypography(title, isHindi) {
   const len = String(title || '').length;
-  if (len <= 14) return { fontSize: isHindi ? 70 : 78, lineHeight: isHindi ? 1.16 : 1.04 };
-  if (len <= 24) return { fontSize: isHindi ? 58 : 68, lineHeight: isHindi ? 1.16 : 1.06 };
-  if (len <= 38) return { fontSize: isHindi ? 48 : 56, lineHeight: isHindi ? 1.18 : 1.08 };
-  return { fontSize: isHindi ? 40 : 44, lineHeight: isHindi ? 1.2 : 1.1 };
+  if (len <= 14) return { fontSize: isHindi ? 60 : 68, lineHeight: isHindi ? 1.14 : 1.04 };
+  if (len <= 24) return { fontSize: isHindi ? 50 : 58, lineHeight: isHindi ? 1.14 : 1.06 };
+  if (len <= 38) return { fontSize: isHindi ? 42 : 48, lineHeight: isHindi ? 1.16 : 1.08 };
+  return { fontSize: isHindi ? 36 : 40, lineHeight: isHindi ? 1.18 : 1.1 };
 }
 
-function getBodyTypography(lines, isHindi) {
+function getBodyTypography(lines, isHindi, hasPhoto) {
   const count = lines.length;
   const totalChars = lines.reduce((sum, line) => sum + line.length, 0);
-  const lh = isHindi ? 1.54 : 1.48;
 
-  if (count <= 5 && totalChars <= 320) {
-    return { fontSize: isHindi ? 29 : 28, lineHeight: lh, gap: 20 };
+  if (hasPhoto) {
+    const lh = isHindi ? 1.44 : 1.4;
+    if (count <= 5 && totalChars <= 340) {
+      return { fontSize: isHindi ? 25.5 : 24, lineHeight: lh, gap: 13 };
+    }
+    if (count <= 6 && totalChars <= 460) {
+      return { fontSize: isHindi ? 22 : 21, lineHeight: lh - 0.03, gap: 10 };
+    }
+    return { fontSize: 18.5, lineHeight: 1.34, gap: 8 };
   }
-  if (count <= 6 && totalChars <= 440) {
-    return { fontSize: isHindi ? 25 : 24, lineHeight: lh - 0.04, gap: 15 };
+
+  const lh = isHindi ? 1.52 : 1.46;
+  if (count <= 5 && totalChars <= 340) {
+    return { fontSize: isHindi ? 28 : 27, lineHeight: lh, gap: 18 };
   }
-  if (count <= 7 && totalChars <= 600) {
-    return { fontSize: 21, lineHeight: lh - 0.08, gap: 12 };
+  if (count <= 6 && totalChars <= 460) {
+    return { fontSize: isHindi ? 24 : 23, lineHeight: lh - 0.04, gap: 14 };
   }
-  return { fontSize: 18, lineHeight: lh - 0.1, gap: 9 };
+  return { fontSize: 20, lineHeight: 1.38, gap: 10 };
 }
 
 function getMimeFromExt(filePath) {
@@ -172,13 +198,17 @@ function getBgFileStamp(bgImagePath) {
   }
 }
 
+function normalizePhotoClarity(rawOpacity) {
+  const num = Number(rawOpacity);
+  if (!Number.isFinite(num)) return 0.96;
+  return Math.max(0, Math.min(1, num));
+}
+
 export function computeVisualKey(draft) {
-  const opacity = Number.isFinite(Number(draft.bg_opacity))
-    ? Math.max(0, Math.min(0.35, Number(draft.bg_opacity)))
-    : 0.14;
+  const clarity = normalizePhotoClarity(draft.bg_opacity);
 
   const canonical = JSON.stringify({
-    v: 3,
+    v: 5,
     theme: getTheme(draft.theme).id,
     language: String(draft.language || 'hi'),
     badge_text: String(draft.badge_text || '').trim(),
@@ -187,16 +217,12 @@ export function computeVisualKey(draft) {
     company_name: String(draft.company_name || '').trim(),
     company_tagline: String(draft.company_tagline || '').trim(),
     company_contact: String(draft.company_contact || '').trim(),
-    bg_opacity: Number(opacity.toFixed(3)),
+    bg_opacity: Number(clarity.toFixed(3)),
     bg_file: getBgFileStamp(draft.bg_image_path),
   });
   return crypto.createHash('sha256').update(canonical).digest('hex');
 }
 
-/**
- * Formats a contact line with navy numbers and crimson parenthetical names,
- * matching the Bajpai Printers brand card: e.g. "8009334488 (Rahul Bajpai)".
- */
 function renderStyledContactLine(line, idx) {
   const segments = [];
   const regex = /(\([^)]+\))/g;
@@ -261,7 +287,7 @@ function renderStyledContactLine(line, idx) {
         gap: '6px',
         fontFamily: hasDevanagari(line) ? 'Noto Sans Devanagari, Inter' : 'Inter, Noto Sans Devanagari',
         fontSize: '15.5px',
-        lineHeight: 1.35,
+        lineHeight: 1.3,
       },
     },
     ...segments,
@@ -292,87 +318,83 @@ function buildCompanyFooter(draft, theme) {
         width: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: '9px',
+        alignItems: 'center',
+        gap: '5px',
         backgroundColor: theme.footerBg,
         border: `1.5px solid ${theme.footerBorder}`,
-        borderRadius: '24px',
-        padding: '18px 36px 20px 36px',
+        borderRadius: '22px',
+        padding: '13px 34px 15px 34px',
         boxSizing: 'border-box',
         flexShrink: 0,
       },
     },
-    // Top row: exact "With best Compliments from" + 4-color CMYK print registration bar
+    // Authentic Bajpai Printers Lockup (CMYK above right edge of wordmark, Serving Since 1962 tucked right below)
     h(
       'div',
       {
         style: {
-          width: '100%',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
+          alignItems: 'stretch',
           boxSizing: 'border-box',
         },
       },
-      h(
-        'div',
-        {
-          style: {
-            display: 'flex',
-            fontFamily: 'Inter',
-            fontSize: '14px',
-            fontWeight: 500,
-            color: BRAND.ink,
-          },
-        },
-        'With best Compliments from',
-      ),
       h(
         'div',
         {
           style: {
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '-2px',
           },
         },
-        ...BRAND.cmyk.map((hex, i) =>
-          h('div', {
-            key: `cmyk-${i}`,
+        h(
+          'div',
+          {
             style: {
-              width: '32px',
-              height: '9px',
-              backgroundColor: hex,
               display: 'flex',
+              fontFamily: 'Inter',
+              fontSize: '13.5px',
+              fontWeight: 500,
+              color: BRAND.ink,
             },
-          }),
+          },
+          'With best Compliments from',
+        ),
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+            },
+          },
+          ...BRAND.cmyk.map((hex, i) =>
+            h('div', {
+              key: `cmyk-${i}`,
+              style: {
+                width: '32px',
+                height: '8px',
+                backgroundColor: hex,
+                display: 'flex',
+              },
+            }),
+          ),
         ),
       ),
-    ),
-
-    // Brand wordmark + Serving Since 1962
-    h(
-      'div',
-      {
-        style: {
-          width: '100%',
-          display: 'flex',
-          alignItems: 'baseline',
-          justifyContent: 'space-between',
-          gap: '16px',
-          marginTop: '-4px',
-          boxSizing: 'border-box',
-        },
-      },
       h(
         'div',
         {
           style: {
             display: 'flex',
+            justifyContent: 'center',
             fontFamily: nameIsDevanagari ? 'Noto Sans Devanagari, Inter' : 'Inter',
-            fontSize: nameIsDevanagari ? '40px' : '46px',
+            fontSize: nameIsDevanagari ? '48px' : '64px',
             fontWeight: 700,
             color: BRAND.red,
             letterSpacing: nameIsDevanagari ? '0em' : '-0.03em',
-            lineHeight: 1.02,
+            lineHeight: 1.0,
           },
         },
         displayWordmark,
@@ -382,9 +404,10 @@ function buildCompanyFooter(draft, theme) {
         {
           style: {
             display: 'flex',
+            justifyContent: 'flex-end',
             alignItems: 'baseline',
             gap: '6px',
-            flexShrink: 0,
+            marginTop: '-3px',
           },
         },
         h(
@@ -392,7 +415,7 @@ function buildCompanyFooter(draft, theme) {
           {
             style: {
               fontFamily: 'Instrument Serif, Inter',
-              fontSize: '23px',
+              fontSize: '21px',
               color: BRAND.navy,
             },
           },
@@ -403,7 +426,7 @@ function buildCompanyFooter(draft, theme) {
           {
             style: {
               fontFamily: 'Instrument Serif, Inter',
-              fontSize: '24px',
+              fontSize: '22px',
               color: BRAND.red,
             },
           },
@@ -412,7 +435,6 @@ function buildCompanyFooter(draft, theme) {
       ),
     ),
 
-    // Address line
     companyTagline
       ? h(
           'div',
@@ -422,7 +444,7 @@ function buildCompanyFooter(draft, theme) {
               display: 'flex',
               justifyContent: 'center',
               fontFamily: hasDevanagari(companyTagline) ? 'Noto Sans Devanagari, Inter' : 'Inter',
-              fontSize: '18px',
+              fontSize: '17px',
               fontWeight: 700,
               color: BRAND.ink,
               letterSpacing: '-0.01em',
@@ -432,17 +454,16 @@ function buildCompanyFooter(draft, theme) {
         )
       : null,
 
-    // Hairline divider with exact "Contact Nos."
     contactLines.length > 0
       ? h(
           'div',
           {
             style: {
               width: '100%',
+              maxWidth: '820px',
               display: 'flex',
               alignItems: 'center',
               gap: '14px',
-              marginTop: '1px',
             },
           },
           h('div', {
@@ -459,7 +480,7 @@ function buildCompanyFooter(draft, theme) {
               style: {
                 display: 'flex',
                 fontFamily: 'Inter',
-                fontSize: '16px',
+                fontSize: '15px',
                 fontWeight: 700,
                 color: BRAND.navy,
               },
@@ -477,7 +498,6 @@ function buildCompanyFooter(draft, theme) {
         )
       : null,
 
-    // Contact lines
     contactLines.length > 0
       ? h(
           'div',
@@ -487,7 +507,7 @@ function buildCompanyFooter(draft, theme) {
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: '4px',
+              gap: '2px',
             },
           },
           ...contactLines.map((line, idx) => renderStyledContactLine(line, idx)),
@@ -511,11 +531,11 @@ function buildPosterTree(draft, bgDataUri) {
   const bodyIsDevanagari = safeLines.some(hasDevanagari) || draft.language === 'hi';
   const badgeIsDevanagari = hasDevanagari(badgeText);
 
+  const photoClarity = normalizePhotoClarity(draft.bg_opacity);
+  const showPhoto = Boolean(bgDataUri && photoClarity > 0.02);
+
   const headerStyle = getHeaderTypography(titleText, titleIsDevanagari);
-  const bodyStyle = getBodyTypography(safeLines, bodyIsDevanagari);
-  const bgOpacity = Number.isFinite(Number(draft.bg_opacity))
-    ? Math.max(0, Math.min(0.35, Number(draft.bg_opacity)))
-    : 0.14;
+  const bodyStyle = getBodyTypography(safeLines, bodyIsDevanagari, showPhoto);
 
   return h(
     'div',
@@ -524,16 +544,16 @@ function buildPosterTree(draft, bgDataUri) {
         width: `${CANVAS_SIZE}px`,
         height: `${CANVAS_SIZE}px`,
         backgroundColor: theme.outerBg,
-        padding: '36px',
+        padding: '28px 32px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '18px',
+        gap: '14px',
         boxSizing: 'border-box',
         fontFamily: bodyIsDevanagari ? 'Noto Sans Devanagari, Inter' : 'Inter, Noto Sans Devanagari',
         color: theme.bodyText,
       },
     },
-    // ZONE 1: TOP HEADER ROW
+    // ZONE 1: EDITORIAL MASTHEAD ROW
     h(
       'div',
       {
@@ -543,7 +563,7 @@ function buildPosterTree(draft, bgDataUri) {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '20px',
-          padding: '2px 8px 0 8px',
+          padding: '2px 4px',
           boxSizing: 'border-box',
           flexShrink: 0,
         },
@@ -553,16 +573,36 @@ function buildPosterTree(draft, bgDataUri) {
         {
           style: {
             display: 'flex',
-            fontFamily: titleIsDevanagari ? 'Noto Sans Devanagari' : 'Instrument Serif, Inter',
-            fontWeight: titleIsDevanagari ? 700 : 400,
-            fontSize: `${headerStyle.fontSize}px`,
-            lineHeight: headerStyle.lineHeight,
-            letterSpacing: titleIsDevanagari ? '0em' : '-0.02em',
-            color: theme.headerText,
+            alignItems: 'center',
+            gap: '16px',
             maxWidth: '72%',
           },
         },
-        titleText,
+        h('div', {
+          style: {
+            width: '7px',
+            height: `${Math.round(headerStyle.fontSize * 0.82)}px`,
+            borderRadius: '4px',
+            backgroundColor: theme.headerAccent,
+            flexShrink: 0,
+            display: 'flex',
+          },
+        }),
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              fontFamily: titleIsDevanagari ? 'Noto Sans Devanagari' : 'Instrument Serif, Inter',
+              fontWeight: titleIsDevanagari ? 700 : 400,
+              fontSize: `${headerStyle.fontSize}px`,
+              lineHeight: headerStyle.lineHeight,
+              letterSpacing: titleIsDevanagari ? '0em' : '-0.02em',
+              color: theme.headerText,
+            },
+          },
+          titleText,
+        ),
       ),
       h(
         'div',
@@ -571,15 +611,15 @@ function buildPosterTree(draft, bgDataUri) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '10px 20px',
+            padding: '10px 22px',
             borderRadius: '999px',
             backgroundColor: theme.pillBg,
             border: `1.5px solid ${theme.pillBorder}`,
             color: theme.pillText,
             fontFamily: badgeIsDevanagari ? 'Noto Sans Devanagari' : 'Inter',
-            fontSize: badgeIsDevanagari ? '18px' : '15px',
+            fontSize: badgeIsDevanagari ? '18px' : '14.5px',
             fontWeight: 700,
-            letterSpacing: badgeIsDevanagari ? '0.02em' : '0.12em',
+            letterSpacing: badgeIsDevanagari ? '0.02em' : '0.11em',
             flexShrink: 0,
             boxSizing: 'border-box',
           },
@@ -588,51 +628,76 @@ function buildPosterTree(draft, bgDataUri) {
       ),
     ),
 
-    // ZONE 2: MIDDLE ROUNDED CONTENT CARD (with optional low-opacity background illustration)
+    // ZONE 2: FEATURE STORY CARD (Dedicated Framed Real Photograph + Structured 5-Point Briefing)
     h(
       'div',
       {
         style: {
-          position: 'relative',
           width: '100%',
           flexGrow: 1,
           flexShrink: 1,
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
           backgroundColor: theme.cardBg,
           border: `1.5px solid ${theme.cardBorder}`,
-          borderRadius: '28px',
+          borderRadius: '24px',
           overflow: 'hidden',
-          padding: '38px 46px',
           boxSizing: 'border-box',
         },
       },
-      // Background illustration layer (controlled directly by bg_opacity slider — no double-dimming scrim)
-      bgDataUri && bgOpacity > 0
-        ? h('img', {
-            src: bgDataUri,
-            style: {
-              position: 'absolute',
-              top: '0px',
-              left: '0px',
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              opacity: bgOpacity,
+      // Real Archival / Documentary Photograph Showcase Window
+      showPhoto
+        ? h(
+            'div',
+            {
+              style: {
+                width: '100%',
+                padding: '14px 14px 0 14px',
+                display: 'flex',
+                boxSizing: 'border-box',
+                flexShrink: 0,
+              },
             },
-          })
+            h(
+              'div',
+              {
+                style: {
+                  width: '100%',
+                  height: '302px',
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  backgroundColor: theme.photoBg,
+                  border: `1px solid ${theme.photoBorder}`,
+                  display: 'flex',
+                  position: 'relative',
+                  boxSizing: 'border-box',
+                },
+              },
+              h('img', {
+                src: bgDataUri,
+                style: {
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: 'center 25%',
+                  opacity: photoClarity,
+                },
+              }),
+            ),
+          )
         : null,
-      // Foreground 5-line content block
+
+      // Structured 5-Point Story Body
       h(
         'div',
         {
           style: {
-            position: 'relative',
+            width: '100%',
+            flexGrow: 1,
             display: 'flex',
             flexDirection: 'column',
-            borderLeft: `5px solid ${theme.accentBar}`,
-            paddingLeft: '28px',
+            justifyContent: 'center',
+            padding: showPhoto ? '18px 32px 20px 32px' : '38px 46px',
             gap: `${bodyStyle.gap}px`,
             boxSizing: 'border-box',
           },
@@ -643,22 +708,47 @@ function buildPosterTree(draft, bgDataUri) {
             {
               key: String(idx),
               style: {
+                width: '100%',
                 display: 'flex',
-                fontFamily: hasDevanagari(line) ? 'Noto Sans Devanagari, Inter' : 'Inter, Noto Sans Devanagari',
-                fontSize: `${bodyStyle.fontSize}px`,
-                lineHeight: bodyStyle.lineHeight,
-                fontWeight: 400,
-                color: theme.bodyText,
+                alignItems: 'flex-start',
+                gap: '14px',
+                paddingBottom: idx < safeLines.length - 1 ? `${Math.max(6, Math.round(bodyStyle.gap * 0.6))}px` : '0px',
+                borderBottom: idx < safeLines.length - 1 ? `1px solid ${theme.divider}` : 'none',
                 boxSizing: 'border-box',
               },
             },
-            line,
+            h('div', {
+              style: {
+                width: '8px',
+                height: '8px',
+                borderRadius: '2px',
+                backgroundColor: theme.bullet,
+                marginTop: `${Math.round(bodyStyle.fontSize * 0.46)}px`,
+                flexShrink: 0,
+                display: 'flex',
+              },
+            }),
+            h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  flexGrow: 1,
+                  fontFamily: hasDevanagari(line) ? 'Noto Sans Devanagari, Inter' : 'Inter, Noto Sans Devanagari',
+                  fontSize: `${bodyStyle.fontSize}px`,
+                  lineHeight: bodyStyle.lineHeight,
+                  fontWeight: idx === 0 ? 600 : 400,
+                  color: idx === 0 ? theme.leadText : theme.bodyText,
+                },
+              },
+              line,
+            ),
           ),
         ),
       ),
     ),
 
-    // ZONE 3: BAJPAI PRINTERS BRANDED ROUNDED FOOTER CARD
+    // ZONE 3: BAJPAI PRINTERS BRANDED COMPLIMENTS CARD
     buildCompanyFooter(draft, theme),
   );
 }

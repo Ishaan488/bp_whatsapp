@@ -55,7 +55,7 @@ const patchDraftSchema = z.object({
   company_tagline: z.string().max(160).optional(),
   company_contact: z.string().max(160).optional(),
   illustration_prompt: z.string().max(400).optional(),
-  bg_opacity: z.number().min(0).max(0.35).optional(),
+  bg_opacity: z.number().min(0).max(1).optional(),
 });
 
 const generateIllustrationSchema = z.object({
@@ -309,19 +309,19 @@ export function createApiRouter({
       status: 'pending',
     });
 
-    // Automatically attach a subtle editorial background illustration so new drafts look complete immediately
+    // Automatically attach a real historical/documentary photograph (skip during offline mock tests)
     let illustrationMeta = null;
-    if (draft.illustration_prompt) {
+    if (draft.illustration_prompt && !parsed.useMock) {
       try {
         const bg = await illustrationGenerator.generateForDraft(draft.id, draft.illustration_prompt);
         draft = repos.drafts.updateEditable(
           draft.id,
-          { bg_image_path: bg.filePath },
+          { bg_image_path: bg.filePath, bg_opacity: 0.96 },
           { invalidateMedia: true },
         );
         illustrationMeta = { engine: bg.engine, model: bg.model };
       } catch {
-        // Non-fatal: draft is still saved cleanly without background
+        // Non-fatal: draft is still saved cleanly without photo
       }
     }
 
@@ -367,11 +367,13 @@ export function createApiRouter({
     const prompt = (parsed.prompt ?? existing.illustration_prompt ?? existing.topic ?? existing.title ?? '').trim();
 
     const generated = await illustrationGenerator.generateForDraft(id, prompt);
+    const nextOpacity = Number(existing.bg_opacity) <= 0.35 ? 0.96 : existing.bg_opacity;
     const updated = repos.drafts.updateEditable(
       id,
       {
         illustration_prompt: prompt,
         bg_image_path: generated.filePath,
+        bg_opacity: nextOpacity,
       },
       { invalidateMedia: true },
     );
@@ -396,9 +398,10 @@ export function createApiRouter({
 
     const parsed = uploadIllustrationSchema.parse(req.body || {});
     const saved = illustrationGenerator.saveUploadedBase64(id, parsed.image);
+    const nextOpacity = Number(existing.bg_opacity) <= 0.35 ? 0.96 : existing.bg_opacity;
     const updated = repos.drafts.updateEditable(
       id,
-      { bg_image_path: saved.filePath },
+      { bg_image_path: saved.filePath, bg_opacity: nextOpacity },
       { invalidateMedia: true },
     );
 

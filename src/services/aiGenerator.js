@@ -105,7 +105,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
           'किसी भी विषय या प्रिंटिंग सहायता के लिए हमें सीधे उत्तर दें।',
         ].join('\n'),
         caption: `[सैंपल ड्राफ्ट] ${cleanTopic} — इस सप्ताह का छोटा सा विचार। बंद करने के लिए STOP लिखें।`,
-        illustration_prompt: 'Minimalist warm editorial line art of a classic printing press roller and folded paper sheets, soft vintage geometric shapes',
+        illustration_prompt: 'Offset printing press machine',
       };
     }
 
@@ -125,7 +125,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
         'इतिहास सिखाता है कि एक साधारण और ईमानदार पहल भी नया युग शुरू कर सकती है।',
       ].join('\n'),
       caption: `[सैंपल ड्राफ्ट] आज का इतिहास (${dateInfo.hiFull}): कैसे एक छोटे कमरे से आधुनिक सिनेमा की शुरुआत हुई। बंद करने के लिए STOP लिखें।`,
-      illustration_prompt: 'Minimalist vintage film projector beam casting warm subtle geometric light rays, clean editorial silhouette',
+      illustration_prompt: 'Lumiere brothers 1895',
     };
   }
 
@@ -148,7 +148,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
           'Kisi bhi sawaal ya agle topic ke suggestion ke liye seedha reply karein.',
         ].join('\n'),
         caption: `[Sample Draft] ${cleanTopic} — Is hafte ke 5 quick points. Opt out ke liye STOP reply karein.`,
-        illustration_prompt: 'Minimalist editorial abstract stationery notebook and pen silhouette, calm warm geometry',
+        illustration_prompt: 'Offset printing press machine',
       };
     }
 
@@ -168,7 +168,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
         'History yaad dilati hai ki chhoti shuruaat bhi badi industry khadi kar sakti hai.',
       ].join('\n'),
       caption: `[Sample Draft] On This Day (${dateInfo.enFull}): Paris ke ek chhote room se cinema ki shuruaat. Opt out ke liye STOP reply karein.`,
-      illustration_prompt: 'Minimalist vintage cinema reel and subtle warm light beam silhouette, editorial paper cut aesthetic',
+      illustration_prompt: 'Lumiere brothers 1895',
     };
   }
 
@@ -191,7 +191,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
         'Reply anytime with questions or topics you would like us to cover next.',
       ].join('\n'),
       caption: `[Sample Draft] ${cleanTopic} — Five quick thoughts worth sharing this week. Reply STOP to opt out.`,
-      illustration_prompt: 'Minimalist editorial line drawing of layered paper sheets and fountain pen nib, calm geometric composition',
+      illustration_prompt: 'Offset printing press machine',
     };
   }
 
@@ -211,7 +211,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
       'History reminds us that modest first releases can quietly reshape entire industries.',
     ].join('\n'),
     caption: `[Sample Draft] On This Day (${dateInfo.enFull}): How a quiet room in Paris launched modern cinema. Reply STOP to opt out.`,
-    illustration_prompt: 'Minimalist vintage film projector reel casting soft diagonal light beam, clean editorial background art',
+    illustration_prompt: 'Lumiere brothers 1895',
   };
 }
 
@@ -257,7 +257,7 @@ function buildPrompt({ mode, topic, language, dateInfo }) {
       '  "title": "Compelling concise headline (3-7 words)",',
       '  "lines": [exactly 5 crisp short sentences, each 8-16 words, practical and easy to read],',
       `  "caption": "Friendly 1-2 sentence WhatsApp caption ending with: ${lang.optOut}",`,
-      '  "illustration_prompt": "Short English description (10-20 words) of a subtle, minimalist, text-free editorial background illustration matching this topic"',
+      '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL photograph matching this topic (e.g. Offset printing press, Gutenberg Bible, Business handshake)"',
       '}',
       'Keep tone warm, intelligent, grounded, and non-salesy.',
     ].join('\n');
@@ -274,7 +274,7 @@ function buildPrompt({ mode, topic, language, dateInfo }) {
     `  "title": "${lang.dateLabel}" (use this exact date as the bold poster header),`,
     '  "lines": [exactly 5 crisp short narrative lines telling the story, each 8-16 words, final line a brief reflection],',
     `  "caption": "Friendly 1-2 sentence WhatsApp caption ending with: ${lang.optOut}",`,
-    '  "illustration_prompt": "Short English description (10-20 words) of a subtle, minimalist, text-free editorial background illustration matching this historical event"',
+    '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL historical archival photograph of this exact event, person, or monument (e.g. Indian National Congress 1885, Lumiere brothers 1895, Dandi March 1930)"',
     '}',
     'Avoid unverified trivia. Keep tone warm, accurate, and editorial.',
   ].join('\n');
@@ -368,8 +368,7 @@ export function createAiGenerator({ config, clientFactory } = {}) {
       body_text: validated.lines.map((l) => l.trim()).join('\n'),
       caption: validated.caption.trim(),
       illustration_prompt:
-        validated.illustration_prompt?.trim() ||
-        `Minimalist subtle editorial background illustration inspired by ${cleanTopic}`,
+        validated.illustration_prompt?.trim() || cleanTopic,
     };
   }
 

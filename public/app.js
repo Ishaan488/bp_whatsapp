@@ -437,18 +437,19 @@ function syncThemeSwatches(themeId) {
 function syncBackgroundControls(draft) {
   const hasDraft = Boolean(draft);
   const hasBg = Boolean(draft?.bg_image_path);
-  const pct = Math.round(
-    (Number.isFinite(Number(draft?.bg_opacity)) ? Number(draft.bg_opacity) : 0.14) * 100,
+  const rawPct = Math.round(
+    (Number.isFinite(Number(draft?.bg_opacity)) ? Number(draft.bg_opacity) : 0.96) * 100,
   );
+  const clampedPct = Math.max(20, Math.min(100, rawPct));
 
   el('fieldIllustrationPrompt').value = draft?.illustration_prompt || '';
-  el('fieldBgOpacity').value = String(Math.max(0, Math.min(35, pct)));
-  el('bgOpacityValue').textContent = `${Math.max(0, Math.min(35, pct))}%`;
-  el('bgStatusHint').textContent = hasBg ? 'Image active' : 'No image';
+  el('fieldBgOpacity').value = String(clampedPct);
+  el('bgOpacityValue').textContent = `${clampedPct}%`;
+  el('bgStatusHint').textContent = hasBg ? 'Real photo active' : 'No photo';
 
   el('btnGenIllustration').disabled = !hasDraft;
   el('btnUploadIllustration').disabled = !hasDraft;
-  el('fieldBgOpacity').disabled = !hasDraft;
+  el('fieldBgOpacity').disabled = !hasDraft || !hasBg;
   el('btnRemoveIllustration').classList.toggle('hidden', !hasBg);
 }
 
@@ -1055,13 +1056,13 @@ function bindEvents() {
     }, 240);
   });
 
-  // AI illustration generate
+  // Real archival/documentary photo search
   el('btnGenIllustration').addEventListener('click', async () => {
     const draft = getActiveDraft();
     if (!draft) return;
     const btn = el('btnGenIllustration');
     btn.disabled = true;
-    btn.textContent = 'Generating…';
+    btn.textContent = 'Searching photo…';
     try {
       const res = await apiFetch(`/api/drafts/${draft.id}/illustration/generate`, {
         method: 'POST',
@@ -1072,12 +1073,12 @@ function bindEvents() {
       syncBackgroundControls(res.draft);
       loadPosterPreview(draft.id);
       haptic(12);
-      showToast('Background illustration applied.');
+      showToast('Real photograph applied.');
     } catch (err) {
       showToast(err.message, true, 5000);
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Generate AI illustration';
+      btn.textContent = 'Find real photo';
     }
   });
 
@@ -1091,8 +1092,8 @@ function bindEvents() {
     e.target.value = '';
     const draft = getActiveDraft();
     if (!file || !draft) return;
-    if (file.size > 3 * 1024 * 1024) {
-      showToast('Image must be 3 MB or smaller.', true);
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Photo must be 5 MB or smaller.', true);
       return;
     }
 

@@ -71,7 +71,7 @@ export function createApp(overrides = {}) {
   // Capture rawBody buffer for Meta X-Hub-Signature-256 HMAC verification
   app.use(
     express.json({
-      limit: '6mb',
+      limit: '8mb',
       verify: (req, _res, buf) => {
         req.rawBody = buf;
       },

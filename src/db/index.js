@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS drafts (
   company_contact TEXT,
   illustration_prompt TEXT,
   bg_image_path TEXT,
-  bg_opacity REAL NOT NULL DEFAULT 0.14,
+  bg_opacity REAL NOT NULL DEFAULT 0.96,
   status TEXT NOT NULL DEFAULT 'pending',
   media_id TEXT,
   media_uploaded_at TEXT,
@@ -82,7 +82,7 @@ const DRAFT_MIGRATIONS = [
   { name: 'theme', sql: "ALTER TABLE drafts ADD COLUMN theme TEXT NOT NULL DEFAULT 'charcoal_gold'" },
   { name: 'illustration_prompt', sql: 'ALTER TABLE drafts ADD COLUMN illustration_prompt TEXT' },
   { name: 'bg_image_path', sql: 'ALTER TABLE drafts ADD COLUMN bg_image_path TEXT' },
-  { name: 'bg_opacity', sql: 'ALTER TABLE drafts ADD COLUMN bg_opacity REAL NOT NULL DEFAULT 0.14' },
+  { name: 'bg_opacity', sql: 'ALTER TABLE drafts ADD COLUMN bg_opacity REAL NOT NULL DEFAULT 0.96' },
 ];
 
 function runMigrations(db) {

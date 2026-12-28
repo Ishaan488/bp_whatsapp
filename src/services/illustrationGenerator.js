@@ -1,10 +1,8 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GoogleGenAI } from '@google/genai';
-import { Resvg } from '@resvg/resvg-js';
 
-const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const WIKI_USER_AGENT = 'BajpaiPrintersPosterStudio/1.0 (https://localhost:3000; editorial-archival-fetch)';
 
 const MIME_TO_EXT = {
   'image/png': '.png',
@@ -12,6 +10,10 @@ const MIME_TO_EXT = {
   'image/jpg': '.jpg',
   'image/webp': '.webp',
 };
+
+// Exclude obvious non-photo diagrams, flags, icons, coats of arms, signatures, maps, or logos
+const NON_PHOTO_FILENAME_RE =
+  /\b(flag|logo|coat_of_arms|emblem|seal|signature|autograph|icon|symbol|diagram|chart|locator_map|blank_map|svg)\b/i;
 
 function detectImageType(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
@@ -30,112 +32,147 @@ function detectImageType(buffer) {
   return null;
 }
 
-function buildEditorialImagePrompt(rawPrompt) {
-  const clean = String(rawPrompt || '').trim();
-  return [
-    clean,
-    'Style: minimalist editorial background illustration, subtle low-contrast artistic composition, soft tonal depth, clean negative space.',
-    'Strict constraints: NO text, NO letters, NO words, NO numbers, NO typography, NO watermark, NO logos.',
-  ].join(' ');
-}
-
-function buildSvgIllustrationPrompt(rawPrompt) {
-  return [
-    'Create a bold, clean editorial vector illustration as a standalone SVG.',
-    `Subject: "${rawPrompt}"`,
-    'Technical requirements:',
-    '- Root element MUST be <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">',
-    '- Use bold, rich, high-contrast FULL-OPACITY (opacity="1") vector shapes (<path>, <circle>, <ellipse>, <rect>, <line>, <polygon>, <g>) with warm editorial colors (deep amber #c98a2c, terracotta #b84a39, slate #2c3e50, forest #3b6b52). Do NOT make shapes faint — the poster renderer applies background opacity separately.',
-    '- Draw a recognizable, tasteful editorial illustration of the subject positioned cleanly on the right half (x: 420 to 960) so left-aligned text stays balanced.',
-    '- NEVER include any <text>, <tspan>, letters, numbers, words, external images, scripts, or filters.',
-    '- Output ONLY the raw <svg>...</svg> markup with no markdown fences and no explanation.',
-  ].join('\n');
-}
-
-function extractSafeSvg(rawText) {
-  const cleaned = String(rawText || '')
-    .replace(/^```(?:svg|xml|html)?\s*/i, '')
-    .replace(/\s*```$/i, '')
+function cleanSearchQuery(raw) {
+  return String(raw || '')
+    .replace(/\b(minimalist|editorial|illustration|line\s*art|silhouette|vector|abstract|background|subtle|warm|vintage|geometric|shapes|drawing|paper\s*cut|aesthetic)\b/gi, ' ')
+    .replace(/[,.;:|]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-
-  const start = cleaned.indexOf('<svg');
-  const end = cleaned.lastIndexOf('</svg>');
-  if (start === -1 || end === -1 || end <= start) {
-    return null;
-  }
-
-  let svg = cleaned.slice(start, end + 6);
-  // Strip any accidental text/script/foreignObject tags for safety and strict text-free guarantee
-  svg = svg
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-    .replace(/<text[\s\S]*?<\/text>/gi, '')
-    .replace(/<image[^>]*>/gi, '');
-
-  if (!/xmlns=/i.test(svg)) {
-    svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-  return svg;
 }
 
-function buildFallbackGeometricSvg(promptText) {
-  const hash = crypto.createHash('sha256').update(String(promptText || 'editorial')).digest();
-  const cx1 = 720 + (hash[0] % 110);
-  const cy1 = 190 + (hash[1] % 110);
-  const r1 = 175 + (hash[2] % 65);
-  const cx2 = 570 + (hash[3] % 140);
-  const cy2 = 390 + (hash[4] % 90);
-  const r2 = 125 + (hash[5] % 65);
-  const angle = -16 + (hash[6] % 32);
-
-  // Full-opacity bold editorial shapes so poster bg_opacity (14%-35%) makes it unmistakably visible
-  return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">
-  <g>
-    <circle cx="${cx1}" cy="${cy1}" r="${r1}" fill="#c98a2c"/>
-    <circle cx="${cx1}" cy="${cy1}" r="${Math.round(r1 * 0.72)}" fill="none" stroke="#8f5b14" stroke-width="6"/>
-    <circle cx="${cx2}" cy="${cy2}" r="${r2}" fill="#2f5d50"/>
-    <g transform="rotate(${angle} 740 320)" stroke="#b84a39" stroke-width="5" fill="none">
-      <rect x="560" y="110" width="310" height="390" rx="26"/>
-      <rect x="600" y="150" width="230" height="310" rx="16" stroke="#c98a2c" stroke-width="4"/>
-      <line x1="520" y1="305" x2="920" y2="305" stroke="#8f5b14" stroke-width="4"/>
-    </g>
-    <path d="M 430 570 Q 670 360 980 460" fill="none" stroke="#b84a39" stroke-width="8"/>
-    <path d="M 470 610 Q 710 415 990 505" fill="none" stroke="#c98a2c" stroke-width="5"/>
-  </g>
-</svg>`.trim();
-}
-
-function rasterizeSvgToPng(svgString) {
-  const resvg = new Resvg(svgString, {
-    fitTo: { mode: 'width', value: 1000 },
+async function fetchImageBuffer(url, timeoutMs = 15000) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': WIKI_USER_AGENT,
+      Accept: 'image/jpeg,image/png,image/webp,image/*;q=0.8',
+    },
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  return Buffer.from(resvg.render().asPng());
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fetching image`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  const detected = detectImageType(buf);
+  if (!detected) {
+    throw new Error('Fetched resource is not a valid JPEG, PNG, or WebP photograph.');
+  }
+  if (buf.length < 4000) {
+    throw new Error('Fetched image is too small to use as a photograph.');
+  }
+  return { buffer: buf, ...detected };
 }
 
-export function createIllustrationGenerator({ config, clientFactory } = {}) {
+async function searchWikimediaCommonsPhoto(query, fetchImpl) {
+  const clean = cleanSearchQuery(query);
+  if (!clean) return null;
+
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrnamespace: '6',
+    gsrsearch: `filetype:bitmap -fileres:0 ${clean}`,
+    gsrlimit: '10',
+    prop: 'imageinfo',
+    iiprop: 'url|mime|size|dimensions',
+    iiurlwidth: '1280',
+    format: 'json',
+  });
+
+  const res = await fetchImpl(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
+    headers: { 'User-Agent': WIKI_USER_AGENT },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) return null;
+
+  const data = await res.json().catch(() => null);
+  const pages = Object.values(data?.query?.pages || {}).sort(
+    (a, b) => (a.index ?? 99) - (b.index ?? 99),
+  );
+
+  for (const page of pages) {
+    const title = String(page.title || '');
+    if (NON_PHOTO_FILENAME_RE.test(title)) continue;
+
+    const info = page.imageinfo?.[0];
+    if (!info) continue;
+    const mime = String(info.mime || '').toLowerCase();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
+    if (info.width && info.height && (info.width < 320 || info.height < 220)) continue;
+
+    const candidateUrl = info.thumburl || info.url;
+    if (!candidateUrl) continue;
+
+    try {
+      const downloaded = await fetchImageBuffer(candidateUrl, 14000);
+      return {
+        ...downloaded,
+        sourceTitle: title.replace(/^File:/i, ''),
+        sourceUrl: candidateUrl,
+        engine: 'wikimedia-commons',
+      };
+    } catch {
+      // Try next result
+    }
+  }
+
+  return null;
+}
+
+async function searchWikipediaArticlePhoto(query, fetchImpl) {
+  const clean = cleanSearchQuery(query);
+  if (!clean) return null;
+
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: clean,
+    gsrlimit: '8',
+    prop: 'pageimages',
+    piprop: 'thumbnail|original',
+    pithumbsize: '1280',
+    format: 'json',
+  });
+
+  const res = await fetchImpl(`https://en.wikipedia.org/w/api.php?${params.toString()}`, {
+    headers: { 'User-Agent': WIKI_USER_AGENT },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) return null;
+
+  const data = await res.json().catch(() => null);
+  const pages = Object.values(data?.query?.pages || {}).sort(
+    (a, b) => (a.index ?? 99) - (b.index ?? 99),
+  );
+
+  for (const page of pages) {
+    const origUrl = String(page?.original?.source || '');
+    const thumbUrl = String(page?.thumbnail?.source || '');
+    const checkStr = `${origUrl} ${thumbUrl}`;
+    if (!thumbUrl && !origUrl) continue;
+    if (/\.svg(\?|$)/i.test(origUrl) || NON_PHOTO_FILENAME_RE.test(checkStr)) continue;
+
+    const targetUrl = thumbUrl || origUrl;
+    try {
+      const downloaded = await fetchImageBuffer(targetUrl, 14000);
+      return {
+        ...downloaded,
+        sourceTitle: String(page.title || clean),
+        sourceUrl: targetUrl,
+        engine: 'wikipedia-photo',
+      };
+    } catch {
+      // Try next article
+    }
+  }
+
+  return null;
+}
+
+export function createIllustrationGenerator({ config, fetchImpl = fetch } = {}) {
   const illustrationsDir = config.ILLUSTRATIONS_DIR;
-  let aiV1Client = null;
-  let aiBetaClient = null;
 
   function ensureDir() {
     fs.mkdirSync(illustrationsDir, { recursive: true });
-  }
-
-  function getClient(apiVersion = undefined) {
-    if (clientFactory) {
-      return clientFactory(config.GEMINI_API_KEY, apiVersion);
-    }
-    if (apiVersion === 'v1beta') {
-      if (!aiBetaClient) {
-        aiBetaClient = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY, apiVersion: 'v1beta' });
-      }
-      return aiBetaClient;
-    }
-    if (!aiV1Client) {
-      aiV1Client = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY });
-    }
-    return aiV1Client;
   }
 
   function removeFileSafe(filePath) {
@@ -186,7 +223,7 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
       throw err;
     }
     if (buffer.length > MAX_UPLOAD_BYTES) {
-      const err = new Error('Image exceeds the 3 MB limit. Please upload a smaller image.');
+      const err = new Error('Image exceeds the 5 MB limit. Please upload a smaller image.');
       err.statusCode = 400;
       throw err;
     }
@@ -210,158 +247,66 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
     };
   }
 
-  async function tryNativeImageModel(promptText) {
-    const aiBeta = getClient('v1beta');
-    const model = config.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image';
-    const fullPrompt = buildEditorialImagePrompt(promptText);
-
-    const interaction = await aiBeta.interactions.create(
-      {
-        model,
-        input: fullPrompt,
-        response_modalities: ['image'],
-      },
-      { maxRetries: 0 },
-    );
-
-    if (interaction?.output_image?.data) {
-      return {
-        buffer: Buffer.from(interaction.output_image.data, 'base64'),
-        mime: interaction.output_image.mime_type || 'image/png',
-        model,
-        engine: 'gemini-image',
-      };
-    }
-
-    if (Array.isArray(interaction?.outputs)) {
-      const imgBlock = interaction.outputs.find((o) => o?.type === 'image' && o?.data);
-      if (imgBlock) {
-        return {
-          buffer: Buffer.from(imgBlock.data, 'base64'),
-          mime: imgBlock.mime_type || 'image/png',
-          model,
-          engine: 'gemini-image',
-        };
-      }
-    }
-
-    return null;
-  }
-
-  async function tryGeminiSvgIllustration(promptText) {
-    const ai = getClient();
-    // Try fast flash-lite first for snappy vector illustration generation, fallback to primary model
-    const fastModel = config.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
-    const primary = config.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
-    const svgPrompt = buildSvgIllustrationPrompt(promptText);
-
-    let usedModel = fastModel;
-    let rawOutput = '';
-
-    const extractText = (interaction) => {
-      if (interaction?.output_text) return interaction.output_text;
-      if (Array.isArray(interaction?.outputs)) {
-        return interaction.outputs
-          .filter((o) => o?.type === 'text' && typeof o?.text === 'string')
-          .map((o) => o.text)
-          .join('\n');
-      }
-      return '';
-    };
-
-    try {
-      const interaction = await ai.interactions.create(
-        {
-          model: usedModel,
-          input: svgPrompt,
-          generation_config: {
-            max_output_tokens: 2048,
-            thinking_level: 'low',
-          },
-        },
-        { maxRetries: 0, timeout: 22000 },
-      );
-      rawOutput = extractText(interaction);
-    } catch {
-      usedModel = primary;
-      const interaction = await ai.interactions.create(
-        {
-          model: usedModel,
-          input: svgPrompt,
-          generation_config: {
-            max_output_tokens: 2048,
-            thinking_level: 'low',
-          },
-        },
-        { maxRetries: 0, timeout: 22000 },
-      );
-      rawOutput = extractText(interaction);
-    }
-
-    const svg = extractSafeSvg(rawOutput);
-    if (!svg) return null;
-
-    const pngBuffer = rasterizeSvgToPng(svg);
-    return {
-      buffer: pngBuffer,
-      mime: 'image/png',
-      model: `${usedModel} (vector art)`,
-      engine: 'gemini-svg',
-    };
-  }
-
-  async function generateForDraft(draftId, promptText) {
-    const cleanPrompt = String(promptText || '').trim();
-    if (!cleanPrompt) {
-      const err = new Error('Enter an illustration prompt before generating.');
+  /**
+   * Fetches an actual real photograph (from a direct HTTPS image URL, Wikimedia Commons,
+   * or Wikipedia archival article photos) — never synthetic cartoon/clip-art SVGs.
+   */
+  async function generateForDraft(draftId, queryOrUrl) {
+    const raw = String(queryOrUrl || '').trim();
+    if (!raw) {
+      const err = new Error('Enter a photo search topic (e.g. "Indian National Congress 1885") or paste an image URL.');
       err.statusCode = 400;
       throw err;
     }
 
     let result = null;
 
-    if (config.GEMINI_API_KEY) {
-      // 1. Try native Gemini image model (works on paid tiers with image quota)
-      try {
-        result = await tryNativeImageModel(cleanPrompt);
-      } catch {
-        // Free Tier often returns 429 (limit: 0) on image models — fall back cleanly to Gemini SVG vector art
+    // 1. Direct HTTPS image URL pasted by user
+    if (/^https?:\/\/\S+/i.test(raw)) {
+      const downloaded = await fetchImageBuffer(raw, 15000);
+      result = {
+        ...downloaded,
+        sourceTitle: 'Direct image URL',
+        engine: 'direct-url',
+      };
+    } else {
+      // 2. Wikimedia Commons real bitmap photograph search
+      result = await searchWikimediaCommonsPhoto(raw, fetchImpl);
+
+      // 3. Fallback to Wikipedia article lead photograph
+      if (!result) {
+        result = await searchWikipediaArticlePhoto(raw, fetchImpl);
       }
 
-      // 2. $0 Free-Tier fallback: Gemini 3.8 Flash editorial SVG illustration -> Resvg PNG
+      // 4. Broadened keyword fallback (first 3 meaningful words) if specific query had no photo
       if (!result) {
-        try {
-          result = await tryGeminiSvgIllustration(cleanPrompt);
-        } catch {
-          // Fall through to deterministic geometric motif
+        const shorter = cleanSearchQuery(raw).split(' ').slice(0, 3).join(' ');
+        if (shorter && shorter !== cleanSearchQuery(raw)) {
+          result =
+            (await searchWikimediaCommonsPhoto(shorter, fetchImpl)) ||
+            (await searchWikipediaArticlePhoto(shorter, fetchImpl));
         }
       }
     }
 
-    // 3. Offline / no-key fallback: clean deterministic minimalist editorial geometry
     if (!result) {
-      const svg = buildFallbackGeometricSvg(cleanPrompt);
-      result = {
-        buffer: rasterizeSvgToPng(svg),
-        mime: 'image/png',
-        model: 'local-editorial-motif',
-        engine: 'local-fallback',
-      };
+      const err = new Error(
+        `No real photograph found for "${raw}". Try a clearer English search phrase (e.g. "Taj Mahal Agra", "Dandi March 1930") or upload a photo from your device.`,
+      );
+      err.statusCode = 404;
+      throw err;
     }
 
-    const detected = detectImageType(result.buffer);
-    const ext = detected?.ext || MIME_TO_EXT[result.mime] || '.png';
-
     ensureDir();
-    const targetPath = path.join(illustrationsDir, `draft-${draftId}${ext}`);
+    const targetPath = path.join(illustrationsDir, `draft-${draftId}${result.ext}`);
     removeOldDraftFiles(draftId, targetPath);
     fs.writeFileSync(targetPath, result.buffer);
 
     return {
       filePath: targetPath,
-      mime: detected?.mime || result.mime,
+      mime: result.mime,
       bytes: result.buffer.length,
-      model: result.model,
+      model: result.sourceTitle,
       engine: result.engine,
     };
   }
@@ -373,7 +318,7 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
 
   return {
     isConfigured() {
-      return Boolean(config.GEMINI_API_KEY);
+      return true;
     },
     generateForDraft,
     saveUploadedBase64,
