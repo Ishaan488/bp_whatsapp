@@ -40,7 +40,7 @@ const generateDraftSchema = z.object({
   mode: z.enum(['history', 'article']).default('history'),
   topic: z.string().max(160).optional().default(''),
   language: z.enum(['en', 'hi', 'hinglish']).optional().default('hi'),
-  theme: z.enum(VALID_THEME_IDS).optional().default('charcoal_gold'),
+  theme: z.enum(VALID_THEME_IDS).optional().default('warm_paper'),
   useMock: z.boolean().optional().default(false),
 });
 

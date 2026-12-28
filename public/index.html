@@ -96,7 +96,7 @@
             <div id="previewEmpty" class="preview-empty">
               <div class="empty-monogram" aria-hidden="true">PB</div>
               <p class="empty-title">No poster draft yet</p>
-              <p class="empty-copy">Generate an AI historical note or custom topic to render your 1080×1080 poster.</p>
+              <p class="empty-copy">Generate an AI historical note or custom topic to render your 1080×1350 editorial poster.</p>
               <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
             </div>
             <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
@@ -274,37 +274,37 @@
                 <div class="field">
                   <label>Color theme</label>
                   <div id="themeSwatches" class="theme-grid" role="group" aria-label="Poster color theme">
-                    <button type="button" class="theme-swatch active" data-theme-id="charcoal_gold">
+                    <button type="button" class="theme-swatch active" data-theme-id="warm_paper">
                       <span class="swatch-dots" aria-hidden="true">
-                        <span style="background:#141311"></span>
-                        <span style="background:#d8b062"></span>
-                        <span style="background:#f7f1e3"></span>
+                        <span style="background:#f6ebd6"></span>
+                        <span style="background:#8b1619"></span>
+                        <span style="background:#221a13"></span>
                       </span>
-                      <span class="swatch-label">Charcoal Gold</span>
-                    </button>
-                    <button type="button" class="theme-swatch" data-theme-id="warm_paper">
-                      <span class="swatch-dots" aria-hidden="true">
-                        <span style="background:#efe9dd"></span>
-                        <span style="background:#b56534"></span>
-                        <span style="background:#231f1a"></span>
-                      </span>
-                      <span class="swatch-label">Warm Paper</span>
-                    </button>
-                    <button type="button" class="theme-swatch" data-theme-id="slate_minimal">
-                      <span class="swatch-dots" aria-hidden="true">
-                        <span style="background:#eef2f6"></span>
-                        <span style="background:#059669"></span>
-                        <span style="background:#0f172a"></span>
-                      </span>
-                      <span class="swatch-label">Slate Minimal</span>
+                      <span class="swatch-label">Heritage Parchment</span>
                     </button>
                     <button type="button" class="theme-swatch" data-theme-id="festive_saffron">
                       <span class="swatch-dots" aria-hidden="true">
-                        <span style="background:#fbf5e9"></span>
-                        <span style="background:#d97706"></span>
-                        <span style="background:#5e1722"></span>
+                        <span style="background:#fbf1dc"></span>
+                        <span style="background:#b44308"></span>
+                        <span style="background:#3a1015"></span>
                       </span>
-                      <span class="swatch-label">Festive Saffron</span>
+                      <span class="swatch-label">Royal Saffron</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-id="slate_minimal">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#f4f7fb"></span>
+                        <span style="background:#183661"></span>
+                        <span style="background:#0f172a"></span>
+                      </span>
+                      <span class="swatch-label">Archival Navy</span>
+                    </button>
+                    <button type="button" class="theme-swatch" data-theme-id="charcoal_gold">
+                      <span class="swatch-dots" aria-hidden="true">
+                        <span style="background:#191b20"></span>
+                        <span style="background:#dca94b"></span>
+                        <span style="background:#faf5ea"></span>
+                      </span>
+                      <span class="swatch-label">Obsidian Gold</span>
                     </button>
                   </div>
                 </div>
@@ -358,25 +358,9 @@
               </div>
             </details>
 
-            <details class="collapsible">
-              <summary>Company footer overrides</summary>
-              <div class="collapsible-body">
-                <div class="field">
-                  <label for="fieldCompanyName">Company Name</label>
-                  <input id="fieldCompanyName" type="text" class="input" maxlength="120" />
-                </div>
-                <div class="form-grid-two">
-                  <div class="field">
-                    <label for="fieldCompanyTagline">Tagline</label>
-                    <input id="fieldCompanyTagline" type="text" class="input" maxlength="160" />
-                  </div>
-                  <div class="field">
-                    <label for="fieldCompanyContact">Contact Line</label>
-                    <input id="fieldCompanyContact" type="text" class="input" maxlength="160" />
-                  </div>
-                </div>
-              </div>
-            </details>
+            <div class="meta-hint">
+              Line 1 renders as the bold centered headline; lines 2–5 render as structured bullet points. The lower <strong>Bajpai Printers</strong> signature block stays permanently locked.
+            </div>
 
             <div class="editor-actions">
               <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>

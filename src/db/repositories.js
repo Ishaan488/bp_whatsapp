@@ -192,7 +192,7 @@ export function createRepositories(db) {
       mode,
       topic = null,
       language = 'hi',
-      theme = 'charcoal_gold',
+      theme = 'warm_paper',
       badge_text,
       title,
       body_text,

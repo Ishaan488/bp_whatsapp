@@ -43,7 +43,7 @@ export function createSchedulerService({
         mode: note.mode,
         topic: note.topic,
         language: note.language || 'hi',
-        theme: 'charcoal_gold',
+        theme: 'warm_paper',
         badge_text: note.badge_text,
         title: note.title,
         body_text: note.body_text,

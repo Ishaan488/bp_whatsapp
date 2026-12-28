@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS drafts (
   mode TEXT NOT NULL,
   topic TEXT,
   language TEXT NOT NULL DEFAULT 'hi',
-  theme TEXT NOT NULL DEFAULT 'charcoal_gold',
+  theme TEXT NOT NULL DEFAULT 'warm_paper',
   badge_text TEXT NOT NULL,
   title TEXT NOT NULL,
   body_text TEXT NOT NULL,
@@ -79,7 +79,7 @@ CREATE INDEX IF NOT EXISTS idx_send_logs_wa_message_id ON send_logs(wa_message_i
 
 const DRAFT_MIGRATIONS = [
   { name: 'language', sql: "ALTER TABLE drafts ADD COLUMN language TEXT NOT NULL DEFAULT 'hi'" },
-  { name: 'theme', sql: "ALTER TABLE drafts ADD COLUMN theme TEXT NOT NULL DEFAULT 'charcoal_gold'" },
+  { name: 'theme', sql: "ALTER TABLE drafts ADD COLUMN theme TEXT NOT NULL DEFAULT 'warm_paper'" },
   { name: 'illustration_prompt', sql: 'ALTER TABLE drafts ADD COLUMN illustration_prompt TEXT' },
   { name: 'bg_image_path', sql: 'ALTER TABLE drafts ADD COLUMN bg_image_path TEXT' },
   { name: 'bg_opacity', sql: 'ALTER TABLE drafts ADD COLUMN bg_opacity REAL NOT NULL DEFAULT 0.96' },

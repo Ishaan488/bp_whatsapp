@@ -15,7 +15,7 @@ const state = {
   search: '',
   genMode: 'history',
   genLanguage: 'hi',
-  selectedTheme: 'charcoal_gold',
+  selectedTheme: 'warm_paper',
   activeTab: 'compose',
   isDirty: false,
   pollTimer: null,
@@ -428,7 +428,7 @@ function renderDraftSelector() {
 }
 
 function syncThemeSwatches(themeId) {
-  state.selectedTheme = themeId || 'charcoal_gold';
+  state.selectedTheme = themeId || 'warm_paper';
   document.querySelectorAll('.theme-swatch[data-theme-id]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeId === state.selectedTheme);
   });
@@ -472,9 +472,6 @@ function populateDraftForm() {
     el('fieldTitle').value = '';
     el('fieldBody').value = '';
     el('fieldCaption').value = '';
-    el('fieldCompanyName').value = state.status?.companyDefaults?.company_name || '';
-    el('fieldCompanyTagline').value = state.status?.companyDefaults?.company_tagline || '';
-    el('fieldCompanyContact').value = state.status?.companyDefaults?.company_contact || '';
     syncThemeSwatches(state.selectedTheme);
     syncBackgroundControls(null);
     setDirty(false);
@@ -487,10 +484,7 @@ function populateDraftForm() {
   el('fieldTitle').value = draft.title || '';
   el('fieldBody').value = draft.body_text || '';
   el('fieldCaption').value = draft.caption || '';
-  el('fieldCompanyName').value = draft.company_name || '';
-  el('fieldCompanyTagline').value = draft.company_tagline || '';
-  el('fieldCompanyContact').value = draft.company_contact || '';
-  syncThemeSwatches(draft.theme || 'charcoal_gold');
+  syncThemeSwatches(draft.theme || 'warm_paper');
   syncBackgroundControls(draft);
   setDirty(false);
   updateLineCounter();
@@ -869,9 +863,6 @@ async function handleSaveDraft(e) {
         title: el('fieldTitle').value.trim(),
         body_text: el('fieldBody').value.trim(),
         caption: el('fieldCaption').value.trim(),
-        company_name: el('fieldCompanyName').value.trim(),
-        company_tagline: el('fieldCompanyTagline').value.trim(),
-        company_contact: el('fieldCompanyContact').value.trim(),
         illustration_prompt: el('fieldIllustrationPrompt').value.trim(),
         bg_opacity: Number(el('fieldBgOpacity').value) / 100,
       }),
@@ -1146,9 +1137,6 @@ function bindEvents() {
     'fieldTitle',
     'fieldBody',
     'fieldCaption',
-    'fieldCompanyName',
-    'fieldCompanyTagline',
-    'fieldCompanyContact',
   ].forEach((id) => {
     el(id).addEventListener('input', () => {
       if (getActiveDraft()) setDirty(true);
