@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
+import { Resvg } from '@resvg/resvg-js';
 
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB
 
@@ -13,15 +15,12 @@ const MIME_TO_EXT = {
 
 function detectImageType(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') {
     return { mime: 'image/png', ext: '.png' };
   }
-  // JPEG: FF D8 FF
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return { mime: 'image/jpeg', ext: '.jpg' };
   }
-  // WebP: RIFF....WEBP
   if (
     buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buffer.subarray(8, 12).toString('ascii') === 'WEBP'
@@ -40,22 +39,103 @@ function buildEditorialImagePrompt(rawPrompt) {
   ].join(' ');
 }
 
+function buildSvgIllustrationPrompt(rawPrompt) {
+  return [
+    'Create a clean, minimalist editorial background illustration as a standalone SVG.',
+    `Subject: "${rawPrompt}"`,
+    'Technical requirements:',
+    '- Root element MUST be <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">',
+    '- Use only clean geometric/organic vector shapes (<path>, <circle>, <ellipse>, <rect>, <line>, <polygon>, <g>) with soft muted editorial colors and subtle opacity layers.',
+    '- Place the main visual motif gracefully toward the right/center-right so text on the left stays clean.',
+    '- NEVER include any <text>, <tspan>, letters, numbers, words, external images, scripts, or filters.',
+    '- Output ONLY the raw <svg>...</svg> markup with no markdown fences and no explanation.',
+  ].join('\n');
+}
+
+function extractSafeSvg(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^```(?:svg|xml|html)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const start = cleaned.indexOf('<svg');
+  const end = cleaned.lastIndexOf('</svg>');
+  if (start === -1 || end === -1 || end <= start) {
+    return null;
+  }
+
+  let svg = cleaned.slice(start, end + 6);
+  // Strip any accidental text/script/foreignObject tags for safety and strict text-free guarantee
+  svg = svg
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<text[\s\S]*?<\/text>/gi, '')
+    .replace(/<image[^>]*>/gi, '');
+
+  if (!/xmlns=/i.test(svg)) {
+    svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  return svg;
+}
+
+function buildFallbackGeometricSvg(promptText) {
+  const hash = crypto.createHash('sha256').update(String(promptText || 'editorial')).digest();
+  const cx1 = 680 + (hash[0] % 160);
+  const cy1 = 160 + (hash[1] % 160);
+  const r1 = 160 + (hash[2] % 90);
+  const cx2 = 520 + (hash[3] % 220);
+  const cy2 = 360 + (hash[4] % 140);
+  const r2 = 120 + (hash[5] % 100);
+  const angle = -20 + (hash[6] % 40);
+
+  return `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640">
+  <rect width="1000" height="640" fill="none"/>
+  <g opacity="0.85">
+    <circle cx="${cx1}" cy="${cy1}" r="${r1}" fill="#d8b062" opacity="0.32"/>
+    <circle cx="${cx1}" cy="${cy1}" r="${Math.round(r1 * 0.72)}" fill="none" stroke="#c89b46" stroke-width="2.5" opacity="0.55"/>
+    <circle cx="${cx2}" cy="${cy2}" r="${r2}" fill="#8b9d77" opacity="0.24"/>
+    <g transform="rotate(${angle} 740 320)" stroke="#c89b46" stroke-width="2" fill="none" opacity="0.45">
+      <rect x="580" y="130" width="290" height="360" rx="22"/>
+      <rect x="615" y="165" width="220" height="290" rx="14"/>
+      <line x1="540" y1="320" x2="920" y2="320"/>
+    </g>
+    <path d="M 480 560 Q 680 390 960 470" fill="none" stroke="#be2623" stroke-width="3" opacity="0.28"/>
+    <path d="M 520 595 Q 720 430 980 505" fill="none" stroke="#d8b062" stroke-width="2" opacity="0.38"/>
+  </g>
+</svg>`.trim();
+}
+
+function rasterizeSvgToPng(svgString) {
+  const resvg = new Resvg(svgString, {
+    fitTo: { mode: 'width', value: 1000 },
+  });
+  return Buffer.from(resvg.render().asPng());
+}
+
 export function createIllustrationGenerator({ config, clientFactory } = {}) {
   const illustrationsDir = config.ILLUSTRATIONS_DIR;
-  let aiClient = null;
+  let aiV1Client = null;
+  let aiBetaClient = null;
 
   function ensureDir() {
     fs.mkdirSync(illustrationsDir, { recursive: true });
   }
 
-  function getClient() {
-    if (aiClient) return aiClient;
+  function getClient(apiVersion = undefined) {
     if (clientFactory) {
-      aiClient = clientFactory(config.GEMINI_API_KEY);
-      return aiClient;
+      return clientFactory(config.GEMINI_API_KEY, apiVersion);
     }
-    aiClient = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY });
-    return aiClient;
+    if (apiVersion === 'v1beta') {
+      if (!aiBetaClient) {
+        aiBetaClient = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY, apiVersion: 'v1beta' });
+      }
+      return aiBetaClient;
+    }
+    if (!aiV1Client) {
+      aiV1Client = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY });
+    }
+    return aiV1Client;
   }
 
   function removeFileSafe(filePath) {
@@ -130,6 +210,105 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
     };
   }
 
+  async function tryNativeImageModel(promptText) {
+    const aiBeta = getClient('v1beta');
+    const model = config.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image';
+    const fullPrompt = buildEditorialImagePrompt(promptText);
+
+    const interaction = await aiBeta.interactions.create(
+      {
+        model,
+        input: fullPrompt,
+        response_modalities: ['image'],
+      },
+      { maxRetries: 0 },
+    );
+
+    if (interaction?.output_image?.data) {
+      return {
+        buffer: Buffer.from(interaction.output_image.data, 'base64'),
+        mime: interaction.output_image.mime_type || 'image/png',
+        model,
+        engine: 'gemini-image',
+      };
+    }
+
+    if (Array.isArray(interaction?.outputs)) {
+      const imgBlock = interaction.outputs.find((o) => o?.type === 'image' && o?.data);
+      if (imgBlock) {
+        return {
+          buffer: Buffer.from(imgBlock.data, 'base64'),
+          mime: imgBlock.mime_type || 'image/png',
+          model,
+          engine: 'gemini-image',
+        };
+      }
+    }
+
+    return null;
+  }
+
+  async function tryGeminiSvgIllustration(promptText) {
+    const ai = getClient();
+    const primary = config.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
+    const fallback = config.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+    const svgPrompt = buildSvgIllustrationPrompt(promptText);
+
+    let usedModel = primary;
+    let rawOutput = '';
+
+    const extractText = (interaction) => {
+      if (interaction?.output_text) return interaction.output_text;
+      if (Array.isArray(interaction?.outputs)) {
+        return interaction.outputs
+          .filter((o) => o?.type === 'text' && typeof o?.text === 'string')
+          .map((o) => o.text)
+          .join('\n');
+      }
+      return '';
+    };
+
+    try {
+      const interaction = await ai.interactions.create(
+        {
+          model: usedModel,
+          input: svgPrompt,
+          generation_config: {
+            max_output_tokens: 2048,
+            thinking_level: 'low',
+          },
+        },
+        { maxRetries: 0, timeout: 12000 },
+      );
+      rawOutput = extractText(interaction);
+    } catch {
+      usedModel = fallback;
+      const interaction = await ai.interactions.create(
+        {
+          model: usedModel,
+          input: svgPrompt,
+          generation_config: {
+            max_output_tokens: 2048,
+            thinking_level: 'low',
+          },
+        },
+        { maxRetries: 0, timeout: 12000 },
+      );
+      rawOutput = extractText(interaction);
+    }
+
+    const svg = extractSafeSvg(rawOutput);
+    if (!svg) return null;
+
+    const pngBuffer = rasterizeSvgToPng(svg);
+    return {
+      buffer: pngBuffer,
+      mime: 'image/png',
+      model: `${usedModel} (vector art)`,
+      engine: 'gemini-svg',
+    };
+  }
+
   async function generateForDraft(draftId, promptText) {
     const cleanPrompt = String(promptText || '').trim();
     if (!cleanPrompt) {
@@ -138,85 +317,51 @@ export function createIllustrationGenerator({ config, clientFactory } = {}) {
       throw err;
     }
 
-    if (!config.GEMINI_API_KEY) {
-      const err = new Error(
-        'GEMINI_API_KEY is not configured. Add a Gemini API key in .env to generate AI illustrations, or upload your own background image.',
-      );
-      err.statusCode = 400;
-      throw err;
-    }
+    let result = null;
 
-    const fullPrompt = buildEditorialImagePrompt(cleanPrompt);
-    const ai = getClient();
-    const model = config.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image-preview';
-
-    let imageBase64 = null;
-    let imageMime = 'image/png';
-
-    try {
-      const interaction = await ai.interactions.create({
-        model,
-        input: fullPrompt,
-        response_modalities: ['image'],
-      });
-
-      if (interaction?.output_image?.data) {
-        imageBase64 = interaction.output_image.data;
-        imageMime = interaction.output_image.mime_type || 'image/png';
-      } else if (Array.isArray(interaction?.outputs)) {
-        const imgBlock = interaction.outputs.find((o) => o?.type === 'image' && o?.data);
-        if (imgBlock) {
-          imageBase64 = imgBlock.data;
-          imageMime = imgBlock.mime_type || 'image/png';
-        }
-      }
-    } catch (interactionErr) {
-      // Fallback to models.generateContent with IMAGE modality if interactions rejects the image model
+    if (config.GEMINI_API_KEY) {
+      // 1. Try native Gemini image model (works on paid tiers with image quota)
       try {
-        const response = await ai.models.generateContent({
-          model,
-          contents: fullPrompt,
-          config: { responseModalities: ['IMAGE'] },
-        });
-        const parts = response?.candidates?.[0]?.content?.parts || [];
-        const inline = parts.find((p) => p?.inlineData?.data)?.inlineData;
-        if (inline?.data) {
-          imageBase64 = inline.data;
-          imageMime = inline.mimeType || 'image/png';
-        } else {
-          throw interactionErr;
-        }
+        result = await tryNativeImageModel(cleanPrompt);
       } catch {
-        const err = new Error(
-          `AI illustration generation failed (${interactionErr?.message || 'model unavailable'}). You can upload a custom background image instead.`,
-        );
-        err.statusCode = 502;
-        throw err;
+        // Free Tier often returns 429 (limit: 0) on image models — fall back cleanly to Gemini SVG vector art
+      }
+
+      // 2. $0 Free-Tier fallback: Gemini 3.8 Flash editorial SVG illustration -> Resvg PNG
+      if (!result) {
+        try {
+          result = await tryGeminiSvgIllustration(cleanPrompt);
+        } catch {
+          // Fall through to deterministic geometric motif
+        }
       }
     }
 
-    if (!imageBase64) {
-      const err = new Error(
-        'The AI image model did not return image bytes. Try refining the prompt or upload a custom image.',
-      );
-      err.statusCode = 502;
-      throw err;
+    // 3. Offline / no-key fallback: clean deterministic minimalist editorial geometry
+    if (!result) {
+      const svg = buildFallbackGeometricSvg(cleanPrompt);
+      result = {
+        buffer: rasterizeSvgToPng(svg),
+        mime: 'image/png',
+        model: 'local-editorial-motif',
+        engine: 'local-fallback',
+      };
     }
 
-    const buffer = Buffer.from(imageBase64, 'base64');
-    const detected = detectImageType(buffer);
-    const ext = detected?.ext || MIME_TO_EXT[imageMime] || '.png';
+    const detected = detectImageType(result.buffer);
+    const ext = detected?.ext || MIME_TO_EXT[result.mime] || '.png';
 
     ensureDir();
     const targetPath = path.join(illustrationsDir, `draft-${draftId}${ext}`);
     removeOldDraftFiles(draftId, targetPath);
-    fs.writeFileSync(targetPath, buffer);
+    fs.writeFileSync(targetPath, result.buffer);
 
     return {
       filePath: targetPath,
-      mime: detected?.mime || imageMime,
-      bytes: buffer.length,
-      model,
+      mime: detected?.mime || result.mime,
+      bytes: result.buffer.length,
+      model: result.model,
+      engine: result.engine,
     };
   }
 

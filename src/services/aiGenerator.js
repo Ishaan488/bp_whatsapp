@@ -303,7 +303,14 @@ export function createAiGenerator({ config, clientFactory } = {}) {
         thinking_level: 'low',
       },
     });
-    return interaction?.output_text ?? '';
+    if (interaction?.output_text) return interaction.output_text;
+    if (Array.isArray(interaction?.outputs)) {
+      return interaction.outputs
+        .filter((o) => o?.type === 'text' && typeof o?.text === 'string')
+        .map((o) => o.text)
+        .join('\n');
+    }
+    return '';
   }
 
   async function generateNote({ mode = 'history', topic = '', language = 'hi', useMock = false } = {}) {

@@ -293,7 +293,7 @@ export function createApiRouter({
       useMock: parsed.useMock,
     });
 
-    const draft = repos.drafts.create({
+    let draft = repos.drafts.create({
       mode: note.mode,
       topic: note.topic,
       language: note.language || parsed.language,
@@ -309,12 +309,29 @@ export function createApiRouter({
       status: 'pending',
     });
 
+    // Automatically attach a subtle editorial background illustration so new drafts look complete immediately
+    let illustrationMeta = null;
+    if (draft.illustration_prompt) {
+      try {
+        const bg = await illustrationGenerator.generateForDraft(draft.id, draft.illustration_prompt);
+        draft = repos.drafts.updateEditable(
+          draft.id,
+          { bg_image_path: bg.filePath },
+          { invalidateMedia: true },
+        );
+        illustrationMeta = { engine: bg.engine, model: bg.model };
+      } catch {
+        // Non-fatal: draft is still saved cleanly without background
+      }
+    }
+
     return res.status(201).json({
       ok: true,
       draft,
       generationMeta: {
         source: note.source,
         model: note.model,
+        illustration: illustrationMeta,
       },
     });
   });

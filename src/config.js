@@ -64,15 +64,17 @@ const configSchema = z.object({
   GEMINI_API_KEY: envString(''),
   GEMINI_PRIMARY_MODEL: envString('gemini-3.8-flash'),
   GEMINI_FALLBACK_MODEL: envString('gemini-3.5-flash-lite'),
-  GEMINI_IMAGE_MODEL: envString('gemini-3.1-flash-image-preview'),
+  GEMINI_IMAGE_MODEL: envString('gemini-3.1-flash-image'),
 
   GOOGLE_CLIENT_ID: envString(''),
   GOOGLE_CLIENT_SECRET: envString(''),
   GOOGLE_REDIRECT_URI: envString('http://localhost:3000/auth/google/callback'),
 
-  COMPANY_NAME: envString('Your Company Name'),
-  COMPANY_TAGLINE: envString('Weekly Insights & Updates'),
-  COMPANY_CONTACT: envString('yourwebsite.com | +91 98XXX XXXXX'),
+  COMPANY_NAME: envString('bajpai printers'),
+  COMPANY_TAGLINE: envString('35, Jagannath Ganj, Unnao - 209 801 (U.P.)'),
+  COMPANY_CONTACT: envString(
+    '8009334488 (Rahul Bajpai) · 8090334488, 7080334488 (Office) | For Flex: 8604334488 (Saurabh Chauhan)',
+  ),
 
   CRON_ENABLED: envBool(false),
   CRON_SCHEDULE: envString('0 9 * * 1'),
