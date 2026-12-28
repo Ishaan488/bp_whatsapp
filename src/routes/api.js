@@ -1,0 +1,419 @@
+import express from 'express';
+import { z } from 'zod';
+import { normalizePhone } from '../utils/phone.js';
+import {
+  SESSION_COOKIE_NAME,
+  createSessionToken,
+  verifyPassword,
+} from '../utils/auth.js';
+import { getMetaErrorHint } from '../services/whatsapp.js';
+
+const VISUAL_FIELDS = [
+  'badge_text',
+  'title',
+  'body_text',
+  'company_name',
+  'company_tagline',
+  'company_contact',
+];
+
+const manualContactSchema = z.object({
+  phone: z.string().min(4).max(32),
+  display_name: z.string().max(100).optional(),
+});
+
+const patchContactSchema = z.object({
+  manually_excluded: z.boolean().optional(),
+  opted_out: z.boolean().optional(),
+});
+
+const mockSavedSchema = z.object({
+  phones: z.union([z.array(z.string()), z.string()]),
+});
+
+const generateDraftSchema = z.object({
+  mode: z.enum(['history', 'article']).default('history'),
+  topic: z.string().max(160).optional().default(''),
+  useMock: z.boolean().optional().default(false),
+});
+
+const patchDraftSchema = z.object({
+  badge_text: z.string().min(1).max(60).optional(),
+  title: z.string().min(1).max(160).optional(),
+  body_text: z.string().min(1).max(3000).optional(),
+  caption: z.string().max(1500).optional(),
+  company_name: z.string().min(1).max(120).optional(),
+  company_tagline: z.string().max(160).optional(),
+  company_contact: z.string().max(160).optional(),
+});
+
+const testAdminSchema = z.object({
+  phone: z.string().max(32).optional(),
+  sendMode: z.enum(['image', 'template']).optional(),
+  templateName: z.string().max(120).optional(),
+  templateLang: z.string().max(32).optional(),
+});
+
+const sendBroadcastSchema = z.object({
+  sendMode: z.enum(['image', 'template']).optional(),
+  templateName: z.string().max(120).optional(),
+  templateLang: z.string().max(32).optional(),
+  resume: z.boolean().optional().default(false),
+});
+
+const schedulerToggleSchema = z.object({
+  enabled: z.boolean(),
+});
+
+const loginSchema = z.object({
+  password: z.string().min(1),
+});
+
+function parseId(raw) {
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num <= 0) {
+    const err = new Error('Invalid numeric ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return num;
+}
+
+export function createApiRouter({
+  repos,
+  config,
+  adminAuth,
+  googleContacts,
+  recipientDiff,
+  aiGenerator,
+  posterRenderer,
+  whatsapp,
+  broadcaster,
+  scheduler,
+}) {
+  const router = express.Router();
+
+  // Public auth endpoints (used only when ADMIN_PASSWORD is configured)
+  router.post('/auth/login', (req, res) => {
+    if (!config.ADMIN_PASSWORD) {
+      return res.json({ ok: true, authRequired: false });
+    }
+    const { password } = loginSchema.parse(req.body);
+    if (!verifyPassword(password, config.ADMIN_PASSWORD)) {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+    const token = createSessionToken(config.ADMIN_PASSWORD);
+    res.cookie(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.NODE_ENV === 'production' && config.APP_BASE_URL.startsWith('https://'),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    return res.json({ ok: true, authRequired: true });
+  });
+
+  router.post('/auth/logout', (req, res) => {
+    res.clearCookie(SESSION_COOKIE_NAME);
+    return res.json({ ok: true });
+  });
+
+  // Protect all operational API endpoints
+  router.use(adminAuth);
+
+  router.get('/status', (req, res) => {
+    const { counts } = recipientDiff.getDiff();
+    return res.json({
+      dryRun: config.DRY_RUN,
+      authEnabled: Boolean(config.ADMIN_PASSWORD),
+      defaultCountryCode: config.DEFAULT_COUNTRY_CODE,
+      appBaseUrl: config.APP_BASE_URL,
+      whatsapp: {
+        configured: whatsapp.isConfigured(),
+        apiVersion: config.WHATSAPP_API_VERSION,
+        defaultSendMode: config.WHATSAPP_SEND_MODE,
+        templateName: config.WHATSAPP_TEMPLATE_NAME,
+        templateLang: config.WHATSAPP_TEMPLATE_LANG,
+        adminPhoneConfigured: Boolean(config.ADMIN_PHONE_NUMBER),
+        broadcastDelayMs: config.BROADCAST_DELAY_MS,
+      },
+      gemini: {
+        configured: aiGenerator.isConfigured(),
+        primaryModel: config.GEMINI_PRIMARY_MODEL,
+        fallbackModel: config.GEMINI_FALLBACK_MODEL,
+      },
+      google: googleContacts.getStatus(),
+      scheduler: scheduler.getStatus(),
+      broadcast: broadcaster.getJobState(),
+      contacts: counts,
+      companyDefaults: {
+        company_name: config.COMPANY_NAME,
+        company_tagline: config.COMPANY_TAGLINE,
+        company_contact: config.COMPANY_CONTACT,
+      },
+    });
+  });
+
+  // Google Contacts Sync & Mock Saved List
+  router.post('/google/sync', async (req, res) => {
+    const result = await googleContacts.syncContacts();
+    const diff = recipientDiff.getDiff();
+    return res.status(result.ok ? 200 : 400).json({
+      ...result,
+      google: googleContacts.getStatus(),
+      counts: diff.counts,
+    });
+  });
+
+  router.get('/google/mock-saved', (req, res) => {
+    return res.json({ phones: googleContacts.getMockSavedPhones() });
+  });
+
+  router.post('/google/mock-saved', (req, res) => {
+    const parsed = mockSavedSchema.parse(req.body);
+    const result = googleContacts.setMockSavedPhones(parsed.phones);
+    const diff = recipientDiff.getDiff();
+    return res.json({
+      ok: true,
+      ...result,
+      google: googleContacts.getStatus(),
+      counts: diff.counts,
+    });
+  });
+
+  // Contacts
+  router.get('/contacts', (req, res) => {
+    const filter = typeof req.query.filter === 'string' ? req.query.filter : 'all';
+    const q = typeof req.query.q === 'string' ? req.query.q : '';
+    const diff = recipientDiff.getDiff({ filter, q });
+    return res.json(diff);
+  });
+
+  router.post('/contacts/manual', (req, res) => {
+    const parsed = manualContactSchema.parse(req.body);
+    const normalized = normalizePhone(parsed.phone, config.DEFAULT_COUNTRY_CODE);
+    if (!normalized) {
+      return res.status(400).json({
+        error: `Could not normalize phone number "${parsed.phone}". Enter a valid mobile/international number.`,
+      });
+    }
+    const { contact, created } = repos.contacts.createManual({
+      phone: normalized,
+      displayName: parsed.display_name?.trim() || null,
+    });
+    const diff = recipientDiff.getDiff();
+    return res.status(created ? 201 : 200).json({
+      ok: true,
+      created,
+      contact,
+      counts: diff.counts,
+    });
+  });
+
+  router.patch('/contacts/:id', (req, res) => {
+    const id = parseId(req.params.id);
+    const parsed = patchContactSchema.parse(req.body);
+    const updated = repos.contacts.updateFlags(id, parsed);
+    if (!updated) {
+      return res.status(404).json({ error: `Contact #${id} not found.` });
+    }
+    const diff = recipientDiff.getDiff();
+    return res.json({
+      ok: true,
+      contact: updated,
+      counts: diff.counts,
+    });
+  });
+
+  router.delete('/contacts/:id', (req, res) => {
+    const id = parseId(req.params.id);
+    const deleted = repos.contacts.deleteById(id);
+    if (!deleted) {
+      return res.status(404).json({ error: `Contact #${id} not found.` });
+    }
+    const diff = recipientDiff.getDiff();
+    return res.json({
+      ok: true,
+      counts: diff.counts,
+    });
+  });
+
+  // Drafts
+  router.get('/drafts', (req, res) => {
+    const list = repos.drafts.listAll().map((draft) => ({
+      ...draft,
+      logSummary: repos.sendLogs.getSummaryByDraft(draft.id),
+    }));
+    return res.json({ drafts: list });
+  });
+
+  router.get('/drafts/:id', (req, res) => {
+    const id = parseId(req.params.id);
+    const draft = repos.drafts.getById(id);
+    if (!draft) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+    return res.json({
+      draft,
+      logSummary: repos.sendLogs.getSummaryByDraft(id),
+    });
+  });
+
+  router.post('/drafts/generate', async (req, res) => {
+    const parsed = generateDraftSchema.parse(req.body || {});
+    const note = await aiGenerator.generateNote({
+      mode: parsed.mode,
+      topic: parsed.topic,
+      useMock: parsed.useMock,
+    });
+
+    const draft = repos.drafts.create({
+      mode: note.mode,
+      topic: note.topic,
+      badge_text: note.badge_text,
+      title: note.title,
+      body_text: note.body_text,
+      caption: note.caption,
+      company_name: config.COMPANY_NAME,
+      company_tagline: config.COMPANY_TAGLINE,
+      company_contact: config.COMPANY_CONTACT,
+      status: 'pending',
+    });
+
+    return res.status(201).json({
+      ok: true,
+      draft,
+      generationMeta: {
+        source: note.source,
+        model: note.model,
+      },
+    });
+  });
+
+  router.patch('/drafts/:id', (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = repos.drafts.getById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const parsed = patchDraftSchema.parse(req.body || {});
+    const visualChanged = VISUAL_FIELDS.some(
+      (field) => parsed[field] !== undefined && String(parsed[field]) !== String(existing[field] ?? ''),
+    );
+
+    const updated = repos.drafts.updateEditable(id, parsed, { invalidateMedia: visualChanged });
+    return res.json({
+      ok: true,
+      draft: updated,
+      mediaInvalidated: visualChanged,
+    });
+  });
+
+  router.get('/drafts/:id/poster.png', async (req, res) => {
+    const id = parseId(req.params.id);
+    const draft = repos.drafts.getById(id);
+    if (!draft) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const { pngBuffer, mediaHash } = await posterRenderer.renderPoster(draft);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Poster-Hash', mediaHash);
+    return res.status(200).send(pngBuffer);
+  });
+
+  router.post('/drafts/:id/test-admin', async (req, res) => {
+    const id = parseId(req.params.id);
+    const draft = repos.drafts.getById(id);
+    if (!draft) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const parsed = testAdminSchema.parse(req.body || {});
+    const rawTarget = parsed.phone || config.ADMIN_PHONE_NUMBER;
+    if (!rawTarget && !config.DRY_RUN) {
+      return res.status(400).json({
+        error: 'Provide a test phone number or set ADMIN_PHONE_NUMBER in .env.',
+      });
+    }
+
+    const targetPhone = rawTarget
+      ? normalizePhone(rawTarget, config.DEFAULT_COUNTRY_CODE)
+      : '910000000000';
+
+    if (!targetPhone) {
+      return res.status(400).json({
+        error: `Invalid test phone number "${rawTarget}".`,
+      });
+    }
+
+    const { mediaId } = await broadcaster.ensureMediaId(draft);
+    const sendMode = parsed.sendMode || config.WHATSAPP_SEND_MODE;
+    const result = await whatsapp.sendPosterMessage({
+      recipientPhone: targetPhone,
+      mediaId,
+      caption: draft.caption,
+      mode: sendMode,
+      templateName: parsed.templateName || config.WHATSAPP_TEMPLATE_NAME,
+      templateLang: parsed.templateLang || config.WHATSAPP_TEMPLATE_LANG,
+    });
+
+    return res.json({
+      ok: true,
+      dryRun: result.dryRun,
+      to: targetPhone,
+      sendMode,
+      messageId: result.messageId,
+    });
+  });
+
+  router.post('/drafts/:id/send', async (req, res) => {
+    const id = parseId(req.params.id);
+    const parsed = sendBroadcastSchema.parse(req.body || {});
+
+    const result = await broadcaster.startBroadcast({
+      draftId: id,
+      sendMode: parsed.sendMode || config.WHATSAPP_SEND_MODE,
+      templateName: parsed.templateName || config.WHATSAPP_TEMPLATE_NAME,
+      templateLang: parsed.templateLang || config.WHATSAPP_TEMPLATE_LANG,
+      resume: parsed.resume,
+    });
+
+    if (!result.started) {
+      return res.status(200).json(result);
+    }
+
+    return res.status(202).json(result);
+  });
+
+  router.get('/drafts/:id/logs', (req, res) => {
+    const id = parseId(req.params.id);
+    const draft = repos.drafts.getById(id);
+    if (!draft) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const logs = repos.sendLogs.listByDraft(id).map((row) => ({
+      ...row,
+      error_hint: getMetaErrorHint(row.error_code),
+    }));
+
+    return res.json({
+      draftId: id,
+      draftStatus: draft.status,
+      summary: repos.sendLogs.getSummaryByDraft(id),
+      broadcast: broadcaster.getJobState(),
+      logs,
+    });
+  });
+
+  // Scheduler
+  router.post('/scheduler/toggle', (req, res) => {
+    const { enabled } = schedulerToggleSchema.parse(req.body || {});
+    const status = scheduler.setEnabled(enabled);
+    return res.json({ ok: true, scheduler: status });
+  });
+
+  return router;
+}
