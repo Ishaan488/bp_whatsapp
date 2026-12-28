@@ -485,6 +485,18 @@ export function createApiRouter({
       templateLang: parsed.templateLang || config.WHATSAPP_TEMPLATE_LANG,
     });
 
+    // If recipient exists in contacts, record in send_logs so async Meta webhook failures surface in Delivery Log
+    const existingContact = repos.contacts.getByPhone(targetPhone);
+    if (existingContact && result.messageId) {
+      repos.sendLogs.upsertAttempt({
+        draftId: draft.id,
+        contactId: existingContact.id,
+        recipientIdentifier: targetPhone,
+        waMessageId: result.messageId,
+        status: 'sent',
+      });
+    }
+
     return res.json({
       ok: true,
       dryRun: result.dryRun,

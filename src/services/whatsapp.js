@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 
 export const META_ERROR_HINTS = {
   '131030': 'Recipient phone number is not in Meta’s allowed test list (max 5 numbers in sandbox).',
+  '131031': 'Meta locked this WhatsApp Business Account. Open Meta WhatsApp Manager → Alerts / Account Quality to resolve.',
   '131049': 'Meta per-user marketing frequency cap reached. Retry this contact later.',
   '131047': 'Outside the 24-hour customer service window. Switch send mode to Approved Template.',
   '190': 'WhatsApp access token expired or invalid. Refresh your token in Meta API Setup.',
