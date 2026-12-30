@@ -786,12 +786,17 @@ select:focus-visible {
   gap: 18px;
 }
 
-/* Clean Editorial Underline Tabs with smooth gliding indicator */
+/* Clean Editorial Underline Tabs (sticky on desktop scroll with opaque top shield) */
 .desk-tabs {
-  position: relative;
+  position: sticky;
+  top: var(--header-h);
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 24px;
+  padding-top: 28px;
+  margin-top: -28px;
+  background: var(--bg);
   border-bottom: 1px solid var(--border-strong);
 }
 

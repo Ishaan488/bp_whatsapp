@@ -342,6 +342,8 @@ function setActiveTab(tab) {
 
   if (window.innerWidth < 1024) {
     window.scrollTo({ top: 0, behavior: 'instant' });
+  } else if (window.scrollY > 40) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 
