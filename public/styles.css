@@ -786,7 +786,7 @@ select:focus-visible {
   gap: 18px;
 }
 
-/* Clean Editorial Underline Tabs (sticky on desktop scroll with opaque top shield) */
+/* Clean Editorial Underline Tabs (sticky on desktop scroll with opaque top & edge shield) */
 .desk-tabs {
   position: sticky;
   top: var(--header-h);
@@ -794,8 +794,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 24px;
-  padding-top: 28px;
-  margin-top: -28px;
+  padding: 28px 2px 0;
+  margin: -28px -2px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--border-strong);
 }
