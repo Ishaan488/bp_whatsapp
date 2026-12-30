@@ -9,6 +9,7 @@ const state = {
   status: null,
   drafts: [],
   activeDraftId: null,
+  activeDraftDryRunOnly: false,
   contacts: [],
   counts: { total: 0, ready: 0, saved: 0, opted_out: 0, manual_excluded: 0 },
   filter: 'ready',
@@ -287,8 +288,6 @@ function updateApproveButtons() {
 
   el('tabAudienceBadge').textContent = String(ready);
   el('mobAudienceBadge').textContent = String(ready);
-  el('readyChipText').textContent = `${ready} unsaved ready`;
-  el('readyChipDot').className = `status-dot ${ready > 0 ? 'dot-ok' : 'dot-muted'}`;
   el('mobileSummaryMeta').textContent = `${pluralize(ready, 'unsaved recipient', 'unsaved recipients')} ready`;
 
   const btnSend = el('btnApproveSend');
@@ -340,7 +339,7 @@ function renderStatus() {
   const settingsDot = el('settingsDot');
 
   if (!g.configured) {
-    gTag.textContent = g.mockPhoneCount > 0 ? `Mock: ${g.mockPhoneCount}` : 'Not Set';
+    gTag.textContent = g.mockPhoneCount > 0 ? `Mock: ${g.mockPhoneCount}` : 'Not set';
     gTag.className = 'status-tag';
     gMeta.textContent =
       g.mockPhoneCount > 0
@@ -349,7 +348,7 @@ function renderStatus() {
     connectLink.classList.add('hidden');
     disconnectBtn.classList.add('hidden');
     syncBtn.disabled = true;
-    settingsDot.className = `status-dot ${g.mockPhoneCount > 0 ? 'dot-ok' : 'dot-muted'}`;
+    settingsDot.className = g.mockPhoneCount > 0 ? 'status-dot dot-ok' : 'status-dot hidden';
   } else if (g.reconnectRequired) {
     gTag.textContent = 'Reconnect';
     gTag.className = 'status-tag status-reconnect';
@@ -379,7 +378,7 @@ function renderStatus() {
     connectLink.classList.remove('hidden');
     disconnectBtn.classList.add('hidden');
     syncBtn.disabled = true;
-    settingsDot.className = 'status-dot dot-muted';
+    settingsDot.className = 'status-dot hidden';
   }
 
   const cronEnabled = Boolean(s.scheduler.enabled);
@@ -410,15 +409,16 @@ function renderDraftSelector() {
 
   select.innerHTML = state.drafts
     .map((d) => {
-      const dateStr = d.created_at ? d.created_at.slice(5, 10) : '';
-      return `<option value="${d.id}" ${d.id === state.activeDraftId ? 'selected' : ''}>#${d.id} · ${dateStr} · ${escapeHtml(d.title)}</option>`;
+      const dateStr = d.mode === 'article' && d.created_at ? `${d.created_at.slice(5, 10)} · ` : '';
+      return `<option value="${d.id}" ${d.id === state.activeDraftId ? 'selected' : ''}>#${d.id} · ${dateStr}${escapeHtml(d.title)}</option>`;
     })
     .join('');
 
   const badge = el('draftStatusBadge');
   if (active) {
-    badge.textContent = active.status.replace('_', ' ');
-    badge.className = `status-tag status-${active.status}`;
+    const isDryOnlySent = active.status === 'sent' && state.activeDraftDryRunOnly;
+    badge.textContent = isDryOnlySent ? 'Dry run' : active.status.replace('_', ' ');
+    badge.className = `status-tag ${isDryOnlySent ? 'status-dryrun' : `status-${active.status}`}`;
     badge.classList.remove('hidden');
     el('mobileSummaryTitle').textContent = `#${active.id} · ${active.title}`;
   } else {
@@ -584,7 +584,7 @@ function renderContacts() {
       const actions = [];
       if (contact.status === 'opted_out') {
         actions.push(
-          `<button type="button" class="btn btn-ghost btn-xs" data-action="opt-in" data-id="${contact.id}">Opt In</button>`,
+          `<button type="button" class="btn btn-ghost btn-xs" data-action="opt-in" data-id="${contact.id}">Opt in</button>`,
         );
       }
       if (contact.source === 'manual_test') {
@@ -627,9 +627,15 @@ function renderContacts() {
 function renderLogsPayload(payload) {
   const { summary, logs, broadcast, draftStatus } = payload;
 
+  const isDryRunRow = (row) => String(row?.wa_message_id || '').startsWith('wamid.dryrun_');
+  const dryRunCount = Array.isArray(logs) ? logs.filter(isDryRunRow).length : 0;
+  const totalLogs = Array.isArray(logs) ? logs.length : 0;
+  const prevDryOnly = state.activeDraftDryRunOnly;
+  state.activeDraftDryRunOnly = totalLogs > 0 && dryRunCount === totalLogs;
+
   const activeDraft = getActiveDraft();
-  if (activeDraft && draftStatus && activeDraft.status !== draftStatus) {
-    activeDraft.status = draftStatus;
+  if (activeDraft && ((draftStatus && activeDraft.status !== draftStatus) || prevDryOnly !== state.activeDraftDryRunOnly)) {
+    if (draftStatus) activeDraft.status = draftStatus;
     renderDraftSelector();
   }
 
@@ -647,8 +653,16 @@ function renderLogsPayload(payload) {
   }
 
   if (summary && summary.total > 0) {
-    el('logSummaryText').textContent =
-      `Sent ${summary.sent} · Delivered ${summary.delivered} · Read ${summary.read} · Failed ${summary.failed}`;
+    if (state.activeDraftDryRunOnly) {
+      el('logSummaryText').textContent = `${pluralize(dryRunCount, 'dry-run test', 'dry-run tests')} · No live sends yet`;
+    } else if (dryRunCount > 0) {
+      const liveSent = Math.max(0, summary.sent - dryRunCount);
+      el('logSummaryText').textContent =
+        `Live: Sent ${liveSent} · Delivered ${summary.delivered} · Read ${summary.read} · Failed ${summary.failed} (${dryRunCount} dry-run)`;
+    } else {
+      el('logSummaryText').textContent =
+        `Sent ${summary.sent} · Delivered ${summary.delivered} · Read ${summary.read} · Failed ${summary.failed}`;
+    }
   } else {
     el('logSummaryText').textContent = 'No sends recorded for this draft.';
   }
@@ -663,6 +677,10 @@ function renderLogsPayload(payload) {
           ? formatPhone(row.recipient_identifier)
           : row.recipient_identifier;
 
+        const isDry = isDryRunRow(row);
+        const statusClass = isDry ? 'status-dryrun' : `status-${row.status}`;
+        const statusLabel = isDry ? 'Dry run' : row.status;
+
         const details =
           row.status === 'failed'
             ? `${row.error_code ? `[${escapeHtml(row.error_code)}] ` : ''}${escapeHtml(row.error_message || 'Failed')}${row.error_hint ? `<span class="error-hint">${escapeHtml(row.error_hint)}</span>` : ''}`
@@ -671,7 +689,7 @@ function renderLogsPayload(payload) {
         return `
           <div class="list-row logs-grid">
             <div class="mono log-rec">${escapeHtml(displayRec)}</div>
-            <div class="log-status"><span class="status-tag status-${row.status}">${row.status}</span></div>
+            <div class="log-status"><span class="status-tag ${statusClass}">${statusLabel}</span></div>
             <div class="log-msg">${details}</div>
             <div class="cell-right meta-hint tabular log-time">${formatSmartTimestamp(row.attempted_at)}</div>
           </div>
@@ -796,7 +814,7 @@ function openConfirmModal(resume = false) {
 
   el('modalEnvBadge').textContent = isDry ? 'DRY RUN' : 'LIVE SEND';
   el('modalEnvBadge').className = isDry ? 'env-badge env-dry' : 'env-badge env-live';
-  el('confirmTitle').textContent = resume ? 'Resume Failed / Remaining' : 'Confirm Poster Broadcast';
+  el('confirmTitle').textContent = resume ? 'Resume failed / remaining' : 'Confirm poster broadcast';
 
   setOverlayOpen('confirmModal', true);
 }
@@ -967,8 +985,6 @@ function bindEvents() {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.gotoTab));
   });
 
-  el('btnJumpToSend').addEventListener('click', () => setActiveTab('send'));
-
   // Settings drawer
   el('btnOpenSettings').addEventListener('click', openSettingsDrawer);
   el('btnAudienceSettings').addEventListener('click', openSettingsDrawer);
@@ -980,6 +996,7 @@ function bindEvents() {
   // Draft selector
   el('draftSelect').addEventListener('change', async (e) => {
     state.activeDraftId = e.target.value ? Number(e.target.value) : null;
+    state.activeDraftDryRunOnly = false;
     renderDraftSelector();
     populateDraftForm();
     await loadLogs();
@@ -1174,7 +1191,7 @@ function bindEvents() {
       showToast(err.message, true);
       await loadStatus();
     } finally {
-      btn.textContent = 'Sync Now';
+      btn.textContent = 'Sync now';
       btn.disabled = !state.status?.google?.connected;
     }
   });
