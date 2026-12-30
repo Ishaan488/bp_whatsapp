@@ -497,10 +497,34 @@ select:focus-visible {
   gap: 8px;
 }
 
-.select-input {
+.select-wrap {
+  position: relative;
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.input.select-input {
+  width: 100%;
+  min-width: 0;
   font-weight: 500;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+.select-chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--text-secondary);
+  pointer-events: none;
+  flex-shrink: 0;
 }
 
 /* Archival Print Proofing Mat (subtle registration dot pattern, no nested card clutter) */
@@ -1444,9 +1468,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+  overflow: hidden;
   transform: translateX(100%);
   transition: transform 240ms var(--ease-drawer);
 }
@@ -1472,7 +1494,10 @@ select:focus-visible {
   justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 2;
 }
 
 .sheet-title {
@@ -1516,6 +1541,11 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .settings-section {
@@ -1789,12 +1819,25 @@ select:focus-visible {
     max-width: 100%;
     height: auto;
     max-height: 88dvh;
-    overflow-y: auto;
     border-radius: 16px 16px 0 0;
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
     transform: translateY(100%);
     opacity: 1;
     transition: transform 240ms var(--ease-drawer);
+  }
+
+  .drawer-panel {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .drawer-panel .sheet-body {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .modal-card {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
   }
 
   .sheet-backdrop[data-open="true"] .drawer-panel,
@@ -1810,6 +1853,7 @@ select:focus-visible {
 @media (max-width: 639px) {
   /* 16px inputs prevent iOS Safari focus zoom */
   .input, .textarea, .select-input { font-size: 16px; padding: 10px 12px; }
+  .input.select-input { padding-right: 38px; }
   .btn, .btn-sm { min-height: 40px; }
   .icon-only { width: 38px; height: 38px; }
   .btn-xs { min-height: 34px; }

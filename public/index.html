@@ -16,7 +16,7 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=3" />
+    <link rel="stylesheet" href="/styles.css?v=4" />
   </head>
   <body>
     <!-- Single-row pressroom masthead -->
@@ -84,9 +84,14 @@
         <div class="proof-stage">
           <div class="draft-selector-bar">
             <label for="draftSelect" class="sr-only">Select draft</label>
-            <select id="draftSelect" class="input select-input" aria-label="Select draft">
-              <option value="">No drafts yet</option>
-            </select>
+            <div class="select-wrap">
+              <select id="draftSelect" class="input select-input" aria-label="Select draft">
+                <option value="">No drafts yet</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </div>
             <span id="draftStatusBadge" class="status-tag status-pending hidden">pending</span>
           </div>
 
@@ -816,6 +821,6 @@
     <!-- Sonner-inspired Toast -->
     <div id="toast" class="toast" data-open="false" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <script type="module" src="/app.js?v=3"></script>
+    <script type="module" src="/app.js?v=4"></script>
   </body>
 </html>
