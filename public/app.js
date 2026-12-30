@@ -82,7 +82,7 @@ function applyTheme(theme) {
   el('iconMoon').classList.toggle('hidden', isDark);
   const meta = el('metaThemeColor');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#121110' : '#f7f4ee');
+    meta.setAttribute('content', isDark ? '#121110' : '#e9e3d8');
   }
   try {
     localStorage.setItem('pb_theme', isDark ? 'dark' : 'light');

@@ -80,19 +80,22 @@
   --header-h: 58px;
   --mobile-nav-h: 62px;
 
-  /* Light Theme: Archival Cotton Paper & Press Ink */
-  --bg: #f7f4ee;
-  --surface: #fffdfa;
-  --surface-subtle: #f0ebe2;
-  --surface-hover: #e6dfd3;
-  --mat-bg: #ebe4d7;
-  --mat-dot: rgba(28, 25, 23, 0.08);
-  --border: rgba(28, 25, 23, 0.09);
-  --border-strong: rgba(28, 25, 23, 0.16);
+  /* Light Theme: Warm Architectural Stone Desk + Matte Studio Proofing Mat */
+  --bg: #e9e3d8;
+  --surface: #faf8f3;
+  --surface-subtle: #efeae0;
+  --surface-hover: #e4ddd0;
+  --input-bg: #f4f0e8;
+  --seg-track: #dfd8cb;
+  --mat-bg: #23211e;
+  --mat-dot: rgba(245, 240, 232, 0.08);
+  --mat-border: rgba(28, 25, 23, 0.28);
+  --border: rgba(28, 25, 23, 0.12);
+  --border-strong: rgba(28, 25, 23, 0.22);
 
   --text: #171412;
-  --text-secondary: #524c46;
-  --text-muted: #78716c;
+  --text-secondary: #4a443e;
+  --text-muted: #6e675f;
 
   /* Primary Press Ink + Restraint Vermilion Signature */
   --accent: #1c1917;
@@ -101,33 +104,34 @@
   --brand: #9e1b1e;
 
   /* Neutral Selection & Segmented Control Surfaces */
-  --seg-active-bg: #fffdfa;
-  --seg-active-shadow: 0 1px 2px rgba(23, 20, 18, 0.08), 0 0 0 1px rgba(28, 25, 23, 0.14);
+  --seg-active-bg: #1c1917;
+  --seg-active-fg: #faf7f2;
+  --seg-active-shadow: 0 1px 3px rgba(23, 20, 18, 0.24);
   --sel-border: #1c1917;
-  --sel-bg: #faf6ef;
+  --sel-bg: #efeae0;
 
   /* Purposeful Semantic Tokens (tinted text on colored surfaces) */
   --emerald: #14532d;
   --emerald-dot: #16a34a;
-  --emerald-bg: #edf7f0;
-  --emerald-border: rgba(22, 163, 74, 0.24);
+  --emerald-bg: #e6f4ea;
+  --emerald-border: rgba(22, 163, 74, 0.28);
 
-  --amber: #854d0e;
+  --amber: #78350f;
   --amber-dot: #d97706;
-  --amber-bg: #fdf6e3;
-  --amber-border: rgba(180, 83, 9, 0.24);
+  --amber-bg: #fbf0d5;
+  --amber-border: rgba(180, 83, 9, 0.28);
 
   --crimson: #991b1b;
   --crimson-dot: #dc2626;
-  --crimson-bg: #fdf0ef;
-  --crimson-border: rgba(220, 38, 38, 0.24);
+  --crimson-bg: #fbe8e6;
+  --crimson-border: rgba(220, 38, 38, 0.28);
 
   /* Layered Hairline Shadows */
-  --shadow-surface: 0 1px 2px rgba(23, 20, 18, 0.04), 0 0 0 1px var(--border);
-  --shadow-proof: 0 16px 36px -10px rgba(23, 20, 18, 0.18), 0 4px 10px -2px rgba(23, 20, 18, 0.08), 0 0 0 1px rgba(23, 20, 18, 0.08);
-  --shadow-sheet: 0 20px 48px -10px rgba(23, 20, 18, 0.22), 0 4px 12px -2px rgba(23, 20, 18, 0.08), 0 0 0 1px var(--border);
-  --shadow-toast: 0 12px 28px -4px rgba(23, 20, 18, 0.26), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --backdrop: rgba(23, 20, 18, 0.42);
+  --shadow-surface: 0 2px 6px rgba(23, 20, 18, 0.06), 0 0 0 1px var(--border);
+  --shadow-proof: 0 18px 40px -10px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-sheet: 0 20px 48px -10px rgba(23, 20, 18, 0.24), 0 4px 12px -2px rgba(23, 20, 18, 0.1), 0 0 0 1px var(--border);
+  --shadow-toast: 0 12px 28px -4px rgba(23, 20, 18, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --backdrop: rgba(23, 20, 18, 0.44);
 }
 
 :root[data-theme="dark"] {
@@ -136,8 +140,11 @@
   --surface: #1a1816;
   --surface-subtle: #23201d;
   --surface-hover: #2d2925;
+  --input-bg: #161412;
+  --seg-track: #23201d;
   --mat-bg: #161412;
   --mat-dot: rgba(245, 240, 232, 0.07);
+  --mat-border: var(--border);
   --border: rgba(245, 240, 232, 0.09);
   --border-strong: rgba(245, 240, 232, 0.17);
 
@@ -152,6 +159,7 @@
 
   /* Neutral Selection & Segmented Control Surfaces */
   --seg-active-bg: #342f2a;
+  --seg-active-fg: #f5f0e8;
   --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(245, 240, 232, 0.18);
   --sel-border: rgba(245, 240, 232, 0.62);
   --sel-bg: #25221e;
@@ -498,7 +506,7 @@ select:focus-visible {
   background-color: var(--mat-bg);
   background-image: radial-gradient(var(--mat-dot) 1px, transparent 1px);
   background-size: 14px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--mat-border);
 }
 
 .preview-frame {
@@ -857,7 +865,7 @@ select:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
-  background: var(--surface-subtle);
+  background: var(--seg-track);
   border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px var(--border);
   gap: 3px;
@@ -887,7 +895,7 @@ select:focus-visible {
 
 .seg-btn.active {
   background: var(--seg-active-bg);
-  color: var(--text);
+  color: var(--seg-active-fg);
   font-weight: 600;
   box-shadow: var(--seg-active-shadow);
 }
@@ -899,16 +907,17 @@ select:focus-visible {
   font-family: inherit;
   font-size: 13.5px;
   color: var(--text);
-  background: var(--surface);
+  background: var(--input-bg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .input::placeholder { color: var(--text-muted); }
 
 .input:focus {
+  background: var(--surface);
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--border);
 }
