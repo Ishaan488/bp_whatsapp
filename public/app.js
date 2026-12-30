@@ -49,7 +49,7 @@ function applyTheme(theme) {
   el('iconMoon').classList.toggle('hidden', isDark);
   const meta = el('metaThemeColor');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#0b0f17' : '#ffffff');
+    meta.setAttribute('content', isDark ? '#121110' : '#f7f4ee');
   }
   try {
     localStorage.setItem('pb_theme', isDark ? 'dark' : 'light');
@@ -253,7 +253,7 @@ function updateLineCounter() {
     .value.split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean).length;
-  el('lineCounter').textContent = `${pluralize(lines, 'line', 'lines')} · 4–6 ideal`;
+  el('lineCounter').textContent = `${pluralize(lines, 'line', 'lines')} · 5 ideal`;
 }
 
 function updateSendModeUi() {
