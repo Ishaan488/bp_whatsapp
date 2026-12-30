@@ -684,7 +684,7 @@ function populateDraftForm() {
   updateApproveButtons();
 }
 
-function loadPosterPreview(draftId, shimmerText = 'Proofing poster…') {
+function loadPosterPreview(draftId, shimmerText = 'Generating poster…') {
   const img = el('posterPreview');
   const empty = el('previewEmpty');
   const mobThumb = el('mobileSummaryThumb');
@@ -693,16 +693,12 @@ function loadPosterPreview(draftId, shimmerText = 'Proofing poster…') {
 
   hideBootSkeleton();
   empty.classList.add('hidden');
-  img.classList.remove('is-revealing');
   img.classList.add('is-loading');
   setProofShimmer(true, shimmerText);
 
   img.onload = () => {
     setProofShimmer(false);
     img.classList.remove('hidden', 'is-loading');
-    // Trigger smooth top-to-bottom fresh-print wipe reveal
-    void img.offsetWidth;
-    img.classList.add('is-revealing');
     mobThumb.src = url;
     mobThumb.classList.remove('hidden');
     mobEmpty.classList.add('hidden');
@@ -1768,8 +1764,77 @@ function bindEvents() {
   });
 }
 
+function initInteractiveLoader() {
+  const frame = el('previewFrame');
+  if (!frame || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  // 3x3 logical coordinates (-1..1) for each square in the Uiverse grid loader
+  const COORDS = [
+    [-1, -1], [0, -1], [1, -1],
+    [-1,  0], [0,  0], [1,  0],
+    [-1,  1], [0,  1], [1,  1],
+  ];
+
+  let hover = false;
+  let tx = 0;
+  let ty = 0;
+  let cx = 0;
+  let cy = 0;
+  let rafId = null;
+
+  function applyTransforms() {
+    const grids = frame.querySelectorAll('[data-interactive-grid]');
+    grids.forEach((grid) => {
+      const squares = grid.querySelectorAll('.uiverse-sq');
+      squares.forEach((sq, idx) => {
+        const [gx, gy] = COORDS[idx] || [0, 0];
+        const dist = Math.hypot(gx - cx * 1.4, gy - cy * 1.4);
+        const prox = Math.max(0, 1 - dist / 2.2);
+        const dx = cx * (4.5 + prox * 3.5);
+        const dy = cy * (4.5 + prox * 3.5);
+        const scale = 1 + prox * 0.34;
+        sq.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+      });
+    });
+  }
+
+  function step() {
+    const targetX = hover ? tx : 0;
+    const targetY = hover ? ty : 0;
+    cx += (targetX - cx) * 0.16;
+    cy += (targetY - cy) * 0.16;
+    applyTransforms();
+
+    if (hover || Math.abs(cx) > 0.005 || Math.abs(cy) > 0.005) {
+      rafId = requestAnimationFrame(step);
+    } else {
+      cx = 0;
+      cy = 0;
+      frame.querySelectorAll('.uiverse-sq').forEach((sq) => {
+        sq.style.transform = '';
+      });
+      rafId = null;
+    }
+  }
+
+  frame.addEventListener('pointermove', (e) => {
+    const rect = frame.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    hover = true;
+    tx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ty = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    if (!rafId) rafId = requestAnimationFrame(step);
+  });
+
+  frame.addEventListener('pointerleave', () => {
+    hover = false;
+    if (!rafId) rafId = requestAnimationFrame(step);
+  });
+}
+
 initTheme();
 bindEvents();
+initInteractiveLoader();
 updateSendModeUi();
 requestAnimationFrame(() => updateDeskTabIndicator(false));
 if (document.fonts && document.fonts.ready) {

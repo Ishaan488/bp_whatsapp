@@ -16,7 +16,7 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=6" />
+    <link rel="stylesheet" href="/styles.css?v=7" />
   </head>
   <body>
     <!-- Single-row pressroom masthead -->
@@ -97,20 +97,21 @@
 
           <div class="proof-mat">
             <div class="preview-frame" id="previewFrame">
+              <!-- From Uiverse.io by JkHuger - https://uiverse.io/JkHuger/ugly-shrimp-50 (MIT License) -->
               <div id="previewBootSkeleton" class="preview-skeleton" aria-hidden="true">
-                <div class="crop-marks">
-                  <i class="cm-tl"></i><i class="cm-tr"></i><i class="cm-bl"></i><i class="cm-br"></i>
-                </div>
-                <div class="press-roller">
-                  <span class="roller-cmyk">
-                    <i style="background:#f5d523"></i>
-                    <i style="background:#e5007e"></i>
-                    <i style="background:#00a3e0"></i>
-                    <i style="background:currentColor"></i>
-                  </span>
-                </div>
-                <div class="press-status">
-                  <span class="press-status-text">Preparing pressroom…</span>
+                <div class="proof-loader-stack">
+                  <div class="uiverse-grid-loader" data-interactive-grid>
+                    <div class="uiverse-sq uiverse-sq-1"></div>
+                    <div class="uiverse-sq uiverse-sq-2"></div>
+                    <div class="uiverse-sq uiverse-sq-3"></div>
+                    <div class="uiverse-sq uiverse-sq-4"></div>
+                    <div class="uiverse-sq uiverse-sq-5"></div>
+                    <div class="uiverse-sq uiverse-sq-6"></div>
+                    <div class="uiverse-sq uiverse-sq-7"></div>
+                    <div class="uiverse-sq uiverse-sq-8"></div>
+                    <div class="uiverse-sq uiverse-sq-9"></div>
+                  </div>
+                  <span class="loader-caption">Preparing pressroom…</span>
                 </div>
               </div>
               <div id="previewEmpty" class="preview-empty hidden">
@@ -120,19 +121,19 @@
                 <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
               </div>
               <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
-                <div class="crop-marks" aria-hidden="true">
-                  <i class="cm-tl"></i><i class="cm-tr"></i><i class="cm-bl"></i><i class="cm-br"></i>
-                </div>
-                <div class="press-roller" aria-hidden="true">
-                  <span class="roller-cmyk">
-                    <i style="background:#f5d523"></i>
-                    <i style="background:#e5007e"></i>
-                    <i style="background:#00a3e0"></i>
-                    <i style="background:currentColor"></i>
-                  </span>
-                </div>
-                <div class="press-status">
-                  <span id="shimmerLabel" class="press-status-text">Proofing poster…</span>
+                <div class="proof-loader-stack">
+                  <div class="uiverse-grid-loader" data-interactive-grid>
+                    <div class="uiverse-sq uiverse-sq-1"></div>
+                    <div class="uiverse-sq uiverse-sq-2"></div>
+                    <div class="uiverse-sq uiverse-sq-3"></div>
+                    <div class="uiverse-sq uiverse-sq-4"></div>
+                    <div class="uiverse-sq uiverse-sq-5"></div>
+                    <div class="uiverse-sq uiverse-sq-6"></div>
+                    <div class="uiverse-sq uiverse-sq-7"></div>
+                    <div class="uiverse-sq uiverse-sq-8"></div>
+                    <div class="uiverse-sq uiverse-sq-9"></div>
+                  </div>
+                  <span id="shimmerLabel" class="loader-caption">Generating poster…</span>
                 </div>
               </div>
               <img id="posterPreview" class="poster-img hidden" alt="Live rendered poster proof" />
@@ -840,6 +841,6 @@
     <!-- Sonner-inspired Toast -->
     <div id="toast" class="toast" data-open="false" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <script type="module" src="/app.js?v=6"></script>
+    <script type="module" src="/app.js?v=7"></script>
   </body>
 </html>
