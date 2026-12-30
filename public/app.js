@@ -109,26 +109,35 @@ function toggleThemeAnimated(triggerEl) {
     Math.max(y, window.innerHeight - y),
   );
 
+  const root = document.documentElement;
+  root.classList.add('theme-switching');
+
   const transition = document.startViewTransition(() => {
     applyTheme(next);
   });
 
-  transition.ready.then(() => {
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x}px ${y}px)`,
-          `circle(${endRadius}px at ${x}px ${y}px)`,
-        ],
-      },
-      {
-        duration: 460,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        pseudoElement: '::view-transition-new(root)',
-      },
-    );
-  }).catch(() => {
-    // Fallback already applied
+  transition.ready
+    .then(() => {
+      root.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 500,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    })
+    .catch(() => {
+      // Fallback already applied
+    });
+
+  transition.finished.finally(() => {
+    root.classList.remove('theme-switching');
   });
 }
 

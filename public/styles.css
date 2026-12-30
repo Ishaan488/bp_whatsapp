@@ -868,6 +868,13 @@ select:focus-visible {
 }
 
 /* Native View Transitions API: GPU-composited circular theme reveal */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -880,6 +887,7 @@ select:focus-visible {
 
 ::view-transition-new(root) {
   z-index: 9999;
+  will-change: clip-path;
 }
 
 /* Single Flat Editorial Surface (eliminates nested cards) */
