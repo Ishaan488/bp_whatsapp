@@ -684,7 +684,7 @@ function populateDraftForm() {
   updateApproveButtons();
 }
 
-function loadPosterPreview(draftId, shimmerText = 'Developing proof…') {
+function loadPosterPreview(draftId, shimmerText = 'Proofing poster…') {
   const img = el('posterPreview');
   const empty = el('previewEmpty');
   const mobThumb = el('mobileSummaryThumb');
@@ -693,12 +693,16 @@ function loadPosterPreview(draftId, shimmerText = 'Developing proof…') {
 
   hideBootSkeleton();
   empty.classList.add('hidden');
+  img.classList.remove('is-revealing');
   img.classList.add('is-loading');
   setProofShimmer(true, shimmerText);
 
   img.onload = () => {
     setProofShimmer(false);
     img.classList.remove('hidden', 'is-loading');
+    // Trigger smooth top-to-bottom fresh-print wipe reveal
+    void img.offsetWidth;
+    img.classList.add('is-revealing');
     mobThumb.src = url;
     mobThumb.classList.remove('hidden');
     mobEmpty.classList.add('hidden');

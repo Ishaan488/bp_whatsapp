@@ -16,7 +16,7 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
   </head>
   <body>
     <!-- Single-row pressroom masthead -->
@@ -98,14 +98,19 @@
           <div class="proof-mat">
             <div class="preview-frame" id="previewFrame">
               <div id="previewBootSkeleton" class="preview-skeleton" aria-hidden="true">
-                <div class="ambient-mesh">
-                  <span class="ambient-orb orb-1"></span>
-                  <span class="ambient-orb orb-2"></span>
-                  <span class="ambient-orb orb-3"></span>
+                <div class="crop-marks">
+                  <i class="cm-tl"></i><i class="cm-tr"></i><i class="cm-bl"></i><i class="cm-br"></i>
                 </div>
-                <div class="shimmer-pill">
-                  <span class="pulse-orb" aria-hidden="true"></span>
-                  <span class="shimmer-label-text">Preparing pressroom…</span>
+                <div class="press-roller">
+                  <span class="roller-cmyk">
+                    <i style="background:#f5d523"></i>
+                    <i style="background:#e5007e"></i>
+                    <i style="background:#00a3e0"></i>
+                    <i style="background:currentColor"></i>
+                  </span>
+                </div>
+                <div class="press-status">
+                  <span class="press-status-text">Preparing pressroom…</span>
                 </div>
               </div>
               <div id="previewEmpty" class="preview-empty hidden">
@@ -115,14 +120,19 @@
                 <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
               </div>
               <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
-                <div class="ambient-mesh" aria-hidden="true">
-                  <span class="ambient-orb orb-1"></span>
-                  <span class="ambient-orb orb-2"></span>
-                  <span class="ambient-orb orb-3"></span>
+                <div class="crop-marks" aria-hidden="true">
+                  <i class="cm-tl"></i><i class="cm-tr"></i><i class="cm-bl"></i><i class="cm-br"></i>
                 </div>
-                <div class="shimmer-pill">
-                  <span class="pulse-orb" aria-hidden="true"></span>
-                  <span id="shimmerLabel" class="shimmer-label-text">Developing proof…</span>
+                <div class="press-roller" aria-hidden="true">
+                  <span class="roller-cmyk">
+                    <i style="background:#f5d523"></i>
+                    <i style="background:#e5007e"></i>
+                    <i style="background:#00a3e0"></i>
+                    <i style="background:currentColor"></i>
+                  </span>
+                </div>
+                <div class="press-status">
+                  <span id="shimmerLabel" class="press-status-text">Proofing poster…</span>
                 </div>
               </div>
               <img id="posterPreview" class="poster-img hidden" alt="Live rendered poster proof" />
@@ -830,6 +840,6 @@
     <!-- Sonner-inspired Toast -->
     <div id="toast" class="toast" data-open="false" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <script type="module" src="/app.js?v=5"></script>
+    <script type="module" src="/app.js?v=6"></script>
   </body>
 </html>
