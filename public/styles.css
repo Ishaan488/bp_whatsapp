@@ -1471,7 +1471,7 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 20px 12px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1511,21 +1511,36 @@ select:focus-visible {
 
 .close-btn:active { transform: scale(0.93); }
 
-.sheet-body { padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.sheet-body {
+  padding: 0 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 0;
-  padding-bottom: 14px;
+  gap: 10px;
+  padding: 16px 0;
   border-bottom: 1px solid var(--border);
 }
-.settings-section:last-child { border-bottom: none; padding-bottom: 0; }
+.settings-section:last-child { border-bottom: none; padding-bottom: 4px; }
 .settings-heading { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
 .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.kv-list { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
+.kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+}
+
 .kv-row {
   display: flex;
   align-items: center;
