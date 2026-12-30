@@ -867,7 +867,7 @@ select:focus-visible {
   animation: panelReveal 260ms var(--ease-out) both;
 }
 
-/* Native View Transitions API: 100% GPU-composited silky opacity crossfade */
+/* Native View Transitions API: circular theme reveal from toggle button */
 html.theme-switching,
 html.theme-switching *,
 html.theme-switching *::before,
@@ -877,9 +877,17 @@ html.theme-switching *::after {
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation: none;
   mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  will-change: clip-path;
 }
 
 /* Single Flat Editorial Surface (eliminates nested cards) */
