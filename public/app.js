@@ -272,6 +272,7 @@ function syncBodyScrollLock() {
     el('settingsBackdrop').dataset.open === 'true' ||
     el('confirmModal').dataset.open === 'true' ||
     el('loginModal').dataset.open === 'true';
+  document.documentElement.classList.toggle('no-scroll', anyOpen);
   document.body.classList.toggle('no-scroll', anyOpen);
 }
 

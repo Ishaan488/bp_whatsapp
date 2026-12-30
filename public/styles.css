@@ -214,8 +214,10 @@ body {
   overflow-x: clip;
 }
 
+html.no-scroll,
 body.no-scroll {
   overflow: hidden;
+  touch-action: none;
 }
 
 .hidden {
@@ -1414,6 +1416,7 @@ select:focus-visible {
   display: flex;
   justify-content: flex-end;
   align-items: stretch;
+  overscroll-behavior: none;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1438,6 +1441,7 @@ select:focus-visible {
   flex-direction: column;
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translateX(100%);
   transition: transform 240ms var(--ease-drawer);
 }
@@ -1474,6 +1478,27 @@ select:focus-visible {
   color: var(--text);
   line-height: 1.15;
 }
+
+.close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.close-btn:active { transform: scale(0.93); }
 
 .sheet-body { padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 18px; }
 
@@ -1604,8 +1629,8 @@ select:focus-visible {
 
 /* Bigger invisible 44x44px touch targets on coarse pointers */
 @media (pointer: coarse) {
-  .icon-only, .search-clear { position: relative; }
-  .icon-only::after, .search-clear::after { content: ""; position: absolute; inset: -6px; }
+  .icon-only, .search-clear, .close-btn { position: relative; }
+  .icon-only::after, .search-clear::after, .close-btn::after { content: ""; position: absolute; inset: -6px; }
 }
 
 /* Capability-Gated Hover States ONLY (zero sticky hover on phones) */
@@ -1613,6 +1638,7 @@ select:focus-visible {
   .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   .btn-secondary:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
   .btn-ghost:hover { background: var(--surface-subtle); color: var(--text); }
+  .close-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--text-muted); }
   .btn-danger-outline:hover, .btn-danger-ghost:hover { background: var(--crimson-bg); border-color: var(--crimson-border); }
   .desk-tab:not(.active):hover { color: var(--text); }
   .filter-pill:not(.active):hover { background: var(--surface-subtle); color: var(--text); }
