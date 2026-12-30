@@ -219,6 +219,12 @@ function hideBanner() {
   el('alertBanner').classList.add('hidden');
 }
 
+function formatStatusLabel(raw) {
+  const clean = String(raw || '').replace(/_/g, ' ').trim();
+  if (!clean) return '';
+  return clean[0].toUpperCase() + clean.slice(1);
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -518,7 +524,7 @@ function renderDraftSelector() {
   const badge = el('draftStatusBadge');
   if (active) {
     const isDryOnlySent = active.status === 'sent' && state.activeDraftDryRunOnly;
-    badge.textContent = isDryOnlySent ? 'Dry run' : active.status.replace('_', ' ');
+    badge.textContent = isDryOnlySent ? 'Dry run' : formatStatusLabel(active.status);
     badge.className = `status-tag ${isDryOnlySent ? 'status-dryrun' : `status-${active.status}`}`;
     badge.classList.remove('hidden');
     el('mobileSummaryTitle').textContent = `#${active.id} · ${active.title}`;
@@ -793,7 +799,7 @@ function renderContacts() {
           </div>
           <div class="cell-name-area">${escapeHtml(contact.display_name || '—')}</div>
           <div class="cell-status-area">
-            <span class="status-tag status-${contact.status}">${contact.status.replace('_', ' ')}</span>
+            <span class="status-tag status-${contact.status}">${formatStatusLabel(contact.status)}</span>
           </div>
           <div class="cell-right cell-action-area">${actions.join('')}</div>
         </div>
@@ -860,7 +866,7 @@ function renderLogsPayload(payload) {
 
         const isDry = isDryRunRow(row);
         const statusClass = isDry ? 'status-dryrun' : `status-${row.status}`;
-        const statusLabel = isDry ? 'Dry run' : row.status;
+        const statusLabel = isDry ? 'Dry run' : formatStatusLabel(row.status);
 
         const details =
           row.status === 'failed'

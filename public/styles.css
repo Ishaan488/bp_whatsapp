@@ -61,6 +61,7 @@
  * paired with Emil Kowalski motion tokens & mobile-native platform rules.
  */
 :root {
+  color-scheme: light;
   /* Motion curves (emilkowalski/skills) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -135,6 +136,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   /* Dark Theme: Warm Proofing Table */
   --bg: #121110;
   --surface: #1a1816;
@@ -1099,7 +1101,6 @@ select:focus-visible {
   padding: 2px 8px;
   font-size: 11px;
   font-weight: 500;
-  text-transform: capitalize;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
@@ -1445,6 +1446,7 @@ select:focus-visible {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
   transform: translateX(100%);
   transition: transform 240ms var(--ease-drawer);
 }
@@ -1466,10 +1468,10 @@ select:focus-visible {
 
 .sheet-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px 14px;
+  padding: 14px 20px 12px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1509,17 +1511,16 @@ select:focus-visible {
 
 .close-btn:active { transform: scale(0.93); }
 
-.sheet-body { padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 18px; }
+.sheet-body { padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
 
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 4px;
-  padding-bottom: 18px;
+  gap: 8px;
+  padding-top: 0;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
 }
-.settings-section:first-child { padding-top: 0; }
 .settings-section:last-child { border-bottom: none; padding-bottom: 0; }
 .settings-heading { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
 .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1530,7 +1531,7 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 42px;
+  height: 36px;
   padding: 0;
   font-size: 13px;
   line-height: 1;
