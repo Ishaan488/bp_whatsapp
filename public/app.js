@@ -460,6 +460,35 @@ function syncOrientationUi(orientation) {
   el('proofSpec').textContent = isLand ? '1440 × 1080 · 4:3 PNG' : '1080 × 1350 · 4:5 PNG';
 }
 
+function renderPhotoCandidates(candidates = [], selectedUrl = null) {
+  const wrap = el('photoCandidatesWrap');
+  const grid = el('photoCandidatesGrid');
+  if (!Array.isArray(candidates) || candidates.length <= 1) {
+    wrap.classList.add('hidden');
+    grid.innerHTML = '';
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  grid.innerHTML = candidates
+    .map((c) => {
+      const isSelected = selectedUrl && c.url === selectedUrl;
+      return `
+        <button
+          type="button"
+          class="photo-cand-btn ${isSelected ? 'active' : ''}"
+          data-cand-url="${escapeHtml(c.url)}"
+          data-cand-title="${escapeHtml(c.title || '')}"
+          title="${escapeHtml(c.title || 'Select photograph')}"
+        >
+          <img src="${escapeHtml(c.thumbUrl || c.url)}" alt="${escapeHtml(c.title || '')}" loading="lazy" referrerpolicy="no-referrer" />
+          <span class="photo-cand-caption">${escapeHtml(c.title || 'Photo')}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
 function syncBackgroundControls(draft) {
   const hasDraft = Boolean(draft);
   const hasBg = Boolean(draft?.bg_image_path);
@@ -501,6 +530,7 @@ function populateDraftForm() {
     syncThemeSwatches(state.selectedTheme, null);
     syncOrientationUi(state.selectedOrientation);
     syncBackgroundControls(null);
+    renderPhotoCandidates([]);
     setDirty(false);
     updateLineCounter();
     updateApproveButtons();
@@ -514,6 +544,7 @@ function populateDraftForm() {
   syncThemeSwatches(draft.theme || 'auto', draft);
   syncOrientationUi(draft.orientation || 'portrait');
   syncBackgroundControls(draft);
+  renderPhotoCandidates([]);
   setDirty(false);
   updateLineCounter();
 
@@ -1120,13 +1151,13 @@ function bindEvents() {
     }, 240);
   });
 
-  // Real archival/documentary photo search
+  // Real archival/documentary photo search (with 1-click visual candidate picker)
   el('btnGenIllustration').addEventListener('click', async () => {
     const draft = getActiveDraft();
     if (!draft) return;
     const btn = el('btnGenIllustration');
     btn.disabled = true;
-    btn.textContent = 'Searching photo…';
+    btn.textContent = 'Searching photos…';
     try {
       const res = await apiFetch(`/api/drafts/${draft.id}/illustration/generate`, {
         method: 'POST',
@@ -1135,14 +1166,46 @@ function bindEvents() {
       const idx = state.drafts.findIndex((d) => d.id === draft.id);
       if (idx !== -1) state.drafts[idx] = res.draft;
       syncBackgroundControls(res.draft);
+      renderPhotoCandidates(res.candidates || [], res.illustration?.selectedUrl || null);
       loadPosterPreview(draft.id);
       haptic(12);
-      showToast('Real photograph applied.');
+      const count = Array.isArray(res.candidates) ? res.candidates.length : 0;
+      showToast(
+        count > 1
+          ? `Applied "${res.illustration?.model || 'photo'}" · ${count} options shown below.`
+          : 'Real photograph applied.',
+      );
     } catch (err) {
       showToast(err.message, true, 5000);
     } finally {
       btn.disabled = false;
       btn.textContent = 'Find real photo';
+    }
+  });
+
+  // 1-click swap from visual photo candidate strip
+  el('photoCandidatesGrid').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.photo-cand-btn[data-cand-url]');
+    const draft = getActiveDraft();
+    if (!btn || !draft) return;
+
+    const url = btn.dataset.candUrl;
+    const title = btn.dataset.candTitle || 'Selected photograph';
+    document.querySelectorAll('.photo-cand-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    haptic(8);
+
+    try {
+      const res = await apiFetch(`/api/drafts/${draft.id}/illustration/select`, {
+        method: 'POST',
+        body: JSON.stringify({ url, title }),
+      });
+      const idx = state.drafts.findIndex((d) => d.id === draft.id);
+      if (idx !== -1) state.drafts[idx] = res.draft;
+      syncBackgroundControls(res.draft);
+      loadPosterPreview(draft.id);
+      showToast(`Switched photo to "${title}".`, false, 2400);
+    } catch (err) {
+      showToast(err.message, true);
     }
   });
 

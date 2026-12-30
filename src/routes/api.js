@@ -71,6 +71,11 @@ const generateIllustrationSchema = z.object({
   prompt: z.string().max(400).optional(),
 });
 
+const selectIllustrationSchema = z.object({
+  url: z.string().url().max(1000),
+  title: z.string().max(240).optional(),
+});
+
 const uploadIllustrationSchema = z.object({
   image: z.string().min(16),
 });
@@ -408,6 +413,44 @@ export function createApiRouter({
         mime: generated.mime,
         bytes: generated.bytes,
         model: generated.model,
+        selectedUrl: generated.selectedUrl || null,
+      },
+      candidates: generated.candidates || [],
+    });
+  });
+
+  router.post('/drafts/:id/illustration/select', async (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = repos.drafts.getById(id);
+    if (!existing) {
+      return res.status(404).json({ error: `Draft #${id} not found.` });
+    }
+
+    const parsed = selectIllustrationSchema.parse(req.body || {});
+    const applied = await illustrationGenerator.applyCandidateUrl(
+      id,
+      parsed.url,
+      parsed.title || 'Selected photograph',
+      'selected-candidate',
+    );
+    const nextOpacity = Number(existing.bg_opacity) <= 0.35 ? 0.96 : existing.bg_opacity;
+    const updated = repos.drafts.updateEditable(
+      id,
+      {
+        bg_image_path: applied.filePath,
+        bg_opacity: nextOpacity,
+      },
+      { invalidateMedia: true },
+    );
+
+    return res.json({
+      ok: true,
+      draft: enrichDraft(updated),
+      illustration: {
+        mime: applied.mime,
+        bytes: applied.bytes,
+        model: applied.model,
+        selectedUrl: applied.selectedUrl,
       },
     });
   });

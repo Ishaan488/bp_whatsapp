@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { GoogleGenAI } from '@google/genai';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 const WIKI_USER_AGENT = 'BajpaiPrintersPosterStudio/1.0 (https://localhost:3000; editorial-archival-fetch)';
@@ -13,7 +14,24 @@ const MIME_TO_EXT = {
 
 // Exclude obvious non-photo diagrams, flags, icons, coats of arms, signatures, maps, or logos
 const NON_PHOTO_FILENAME_RE =
-  /\b(flag|logo|coat_of_arms|emblem|seal|signature|autograph|icon|symbol|diagram|chart|locator_map|blank_map|svg)\b/i;
+  /\b(flag|logo|coat_of_arms|emblem|seal|signature|autograph|icon|symbol|diagram|chart|locator_map|blank_map|map_of|svg|stamp|postage|coin|banknote|currency)\b/i;
+
+// Common Hinglish / filler words that break literal Wikimedia keyword search
+const FILLER_WORDS_RE =
+  /\b(in|on|at|of|the|a|an|for|with|from|by|to|and|first|time|photo|image|picture|pic|real|actual|ka|ki|ke|ko|me|mein|se|par|hue|huye|hua|kar|karte|fahrate|fehrata|lehrate|wala|wali|wale|minimalist|editorial|illustration|line\s*art|silhouette|vector|abstract|background|subtle|warm|vintage|geometric|shapes|drawing|paper\s*cut|aesthetic)\b/gi;
+
+// Common spelling / Hinglish entity normalizations for Indian & historical topics
+const ENTITY_NORMALIZATIONS = [
+  [/\bsubhash\b/gi, 'Subhas'],
+  [/\bnetaji\b/gi, 'Subhas Chandra Bose'],
+  [/\btiranga\b/gi, 'Indian flag'],
+  [/\bgandhiji\b/gi, 'Mahatma Gandhi'],
+  [/\bbapu\b/gi, 'Mahatma Gandhi'],
+  [/\bsardar\s+patel\b/gi, 'Vallabhbhai Patel'],
+  [/\bbhagat\s+singh\b/gi, 'Bhagat Singh'],
+  [/\bazad\s+hind\b/gi, 'Indian National Army'],
+  [/\bchandrayaan\b/gi, 'Chandrayaan ISRO'],
+];
 
 function detectImageType(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
@@ -33,11 +51,76 @@ function detectImageType(buffer) {
 }
 
 function cleanSearchQuery(raw) {
-  return String(raw || '')
-    .replace(/\b(minimalist|editorial|illustration|line\s*art|silhouette|vector|abstract|background|subtle|warm|vintage|geometric|shapes|drawing|paper\s*cut|aesthetic)\b/gi, ' ')
-    .replace(/[,.;:|]+/g, ' ')
+  let text = String(raw || '');
+  for (const [pattern, replacement] of ENTITY_NORMALIZATIONS) {
+    text = text.replace(pattern, replacement);
+  }
+  text = text
+    .replace(FILLER_WORDS_RE, ' ')
+    .replace(/[,.;:|/\\()[\]"']+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+  // Deduplicate repeated words (e.g., "Subhas Chandra Bose Subhas Chandra Bose")
+  const seen = new Set();
+  const deduped = [];
+  for (const word of text.split(' ')) {
+    const key = word.toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(word);
+  }
+  return deduped.join(' ');
+}
+
+function buildLocalFallbackQueries(raw) {
+  const cleaned = cleanSearchQuery(raw);
+  const words = cleaned.split(' ').filter(Boolean);
+  const queries = [];
+  if (cleaned) queries.push(cleaned);
+  if (words.length > 3) {
+    queries.push(words.slice(0, 3).join(' '));
+  }
+  if (words.length > 4) {
+    queries.push(words.slice(-3).join(' '));
+  }
+  return [...new Set(queries.filter(Boolean))];
+}
+
+async function expandSearchQueriesWithAi(raw, config) {
+  if (!config?.GEMINI_API_KEY) return [];
+  try {
+    const ai = new GoogleGenAI({ apiKey: config.GEMINI_API_KEY });
+    const prompt = [
+      'Convert this user photo request (may be English, Hindi, or Hinglish) into 3 concise, high-precision English Wikipedia/Wikimedia Commons search queries for REAL historical or documentary photographs.',
+      `Request: "${raw}"`,
+      'Rules:',
+      '- Query 1: exact canonical Wikipedia article title of the main person, monument, or event (e.g. "Subhas Chandra Bose", "Indian National Congress", "Cellular Jail").',
+      '- Query 2: main subject + historical context (e.g. "Subhas Chandra Bose Indian National Army").',
+      '- Query 3: related iconic place or archival event (e.g. "Port Blair Cellular Jail Andaman").',
+      '- Return ONLY a JSON array of 3 short strings, no markdown fences.',
+    ].join('\n');
+
+    const interaction = await ai.interactions.create({
+      model: config.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
+      input: prompt,
+      generation_config: {
+        max_output_tokens: 120,
+        thinking_level: 'low',
+      },
+    });
+    const text = String(interaction?.output_text || '').trim();
+    const match = text.match(/\[[\s\S]*\]/);
+    if (!match) return [];
+    const arr = JSON.parse(match[0]);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map((q) => String(q || '').trim())
+      .filter((q) => q.length >= 2 && q.length <= 80)
+      .slice(0, 3);
+  } catch {
+    return [];
+  }
 }
 
 async function fetchImageBuffer(url, timeoutMs = 15000) {
@@ -62,71 +145,13 @@ async function fetchImageBuffer(url, timeoutMs = 15000) {
   return { buffer: buf, ...detected };
 }
 
-async function searchWikimediaCommonsPhoto(query, fetchImpl) {
-  const clean = cleanSearchQuery(query);
-  if (!clean) return null;
-
+async function listWikipediaPhotoCandidates(query, fetchImpl, limit = 6) {
+  if (!query) return [];
   const params = new URLSearchParams({
     action: 'query',
     generator: 'search',
-    gsrnamespace: '6',
-    gsrsearch: `filetype:bitmap -fileres:0 ${clean}`,
-    gsrlimit: '10',
-    prop: 'imageinfo',
-    iiprop: 'url|mime|size|dimensions',
-    iiurlwidth: '1280',
-    format: 'json',
-  });
-
-  const res = await fetchImpl(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
-    headers: { 'User-Agent': WIKI_USER_AGENT },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!res.ok) return null;
-
-  const data = await res.json().catch(() => null);
-  const pages = Object.values(data?.query?.pages || {}).sort(
-    (a, b) => (a.index ?? 99) - (b.index ?? 99),
-  );
-
-  for (const page of pages) {
-    const title = String(page.title || '');
-    if (NON_PHOTO_FILENAME_RE.test(title)) continue;
-
-    const info = page.imageinfo?.[0];
-    if (!info) continue;
-    const mime = String(info.mime || '').toLowerCase();
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
-    if (info.width && info.height && (info.width < 320 || info.height < 220)) continue;
-
-    const candidateUrl = info.thumburl || info.url;
-    if (!candidateUrl) continue;
-
-    try {
-      const downloaded = await fetchImageBuffer(candidateUrl, 14000);
-      return {
-        ...downloaded,
-        sourceTitle: title.replace(/^File:/i, ''),
-        sourceUrl: candidateUrl,
-        engine: 'wikimedia-commons',
-      };
-    } catch {
-      // Try next result
-    }
-  }
-
-  return null;
-}
-
-async function searchWikipediaArticlePhoto(query, fetchImpl) {
-  const clean = cleanSearchQuery(query);
-  if (!clean) return null;
-
-  const params = new URLSearchParams({
-    action: 'query',
-    generator: 'search',
-    gsrsearch: clean,
-    gsrlimit: '8',
+    gsrsearch: query,
+    gsrlimit: String(limit),
     prop: 'pageimages',
     piprop: 'thumbnail|original',
     pithumbsize: '1280',
@@ -135,37 +160,85 @@ async function searchWikipediaArticlePhoto(query, fetchImpl) {
 
   const res = await fetchImpl(`https://en.wikipedia.org/w/api.php?${params.toString()}`, {
     headers: { 'User-Agent': WIKI_USER_AGENT },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(10000),
   });
-  if (!res.ok) return null;
+  if (!res.ok) return [];
 
   const data = await res.json().catch(() => null);
   const pages = Object.values(data?.query?.pages || {}).sort(
     (a, b) => (a.index ?? 99) - (b.index ?? 99),
   );
 
+  const results = [];
   for (const page of pages) {
     const origUrl = String(page?.original?.source || '');
     const thumbUrl = String(page?.thumbnail?.source || '');
     const checkStr = `${origUrl} ${thumbUrl}`;
     if (!thumbUrl && !origUrl) continue;
     if (/\.svg(\?|$)/i.test(origUrl) || NON_PHOTO_FILENAME_RE.test(checkStr)) continue;
+    const width = Number(page?.thumbnail?.width || page?.original?.width || 0);
+    const height = Number(page?.thumbnail?.height || page?.original?.height || 0);
+    if (width && height && (width < 260 || height < 200)) continue;
 
-    const targetUrl = thumbUrl || origUrl;
-    try {
-      const downloaded = await fetchImageBuffer(targetUrl, 14000);
-      return {
-        ...downloaded,
-        sourceTitle: String(page.title || clean),
-        sourceUrl: targetUrl,
-        engine: 'wikipedia-photo',
-      };
-    } catch {
-      // Try next article
-    }
+    results.push({
+      url: thumbUrl || origUrl,
+      thumbUrl: thumbUrl || origUrl,
+      title: String(page.title || query),
+      engine: 'wikipedia-photo',
+      priority: 100 - (page.index ?? 10),
+    });
   }
+  return results;
+}
 
-  return null;
+async function listWikimediaCommonsCandidates(query, fetchImpl, limit = 8) {
+  if (!query) return [];
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrnamespace: '6',
+    gsrsearch: `filetype:bitmap -fileres:0 ${query}`,
+    gsrlimit: String(limit),
+    prop: 'imageinfo',
+    iiprop: 'url|mime|size|dimensions',
+    iiurlwidth: '1280',
+    format: 'json',
+  });
+
+  const res = await fetchImpl(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
+    headers: { 'User-Agent': WIKI_USER_AGENT },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) return [];
+
+  const data = await res.json().catch(() => null);
+  const pages = Object.values(data?.query?.pages || {}).sort(
+    (a, b) => (a.index ?? 99) - (b.index ?? 99),
+  );
+
+  const results = [];
+  for (const page of pages) {
+    const title = String(page.title || '').replace(/^File:/i, '');
+    if (NON_PHOTO_FILENAME_RE.test(title)) continue;
+
+    const info = page.imageinfo?.[0];
+    if (!info) continue;
+    const mime = String(info.mime || '').toLowerCase();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) continue;
+    if (info.width && info.height && (info.width < 360 || info.height < 240)) continue;
+
+    const candidateUrl = info.thumburl || info.url;
+    if (!candidateUrl) continue;
+
+    results.push({
+      url: candidateUrl,
+      thumbUrl: candidateUrl,
+      title: title.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim(),
+      engine: 'wikimedia-commons',
+      priority: 70 - (page.index ?? 10),
+    });
+  }
+  return results;
 }
 
 export function createIllustrationGenerator({ config, fetchImpl = fetch } = {}) {
@@ -247,68 +320,109 @@ export function createIllustrationGenerator({ config, fetchImpl = fetch } = {}) 
     };
   }
 
-  /**
-   * Fetches an actual real photograph (from a direct HTTPS image URL, Wikimedia Commons,
-   * or Wikipedia archival article photos) — never synthetic cartoon/clip-art SVGs.
-   */
-  async function generateForDraft(draftId, queryOrUrl) {
-    const raw = String(queryOrUrl || '').trim();
-    if (!raw) {
-      const err = new Error('Enter a photo search topic (e.g. "Indian National Congress 1885") or paste an image URL.');
+  async function searchCandidates(rawQuery, { maxCandidates = 6 } = {}) {
+    const aiQueries = await expandSearchQueriesWithAi(rawQuery, config);
+    const localQueries = buildLocalFallbackQueries(rawQuery);
+    const queries = [...new Set([...aiQueries, ...localQueries])].slice(0, 4);
+
+    const allCandidates = [];
+    const seenUrls = new Set();
+
+    function pushUnique(items) {
+      for (const item of items) {
+        const normKey = String(item.url || '').split('?')[0].toLowerCase();
+        if (!normKey || seenUrls.has(normKey)) continue;
+        seenUrls.add(normKey);
+        allCandidates.push(item);
+      }
+    }
+
+    // 1. Curated Wikipedia article lead photographs FIRST (highest historical & subject accuracy)
+    for (const q of queries.slice(0, 3)) {
+      const wikiItems = await listWikipediaPhotoCandidates(q, fetchImpl, 5).catch(() => []);
+      pushUnique(wikiItems);
+      if (allCandidates.length >= maxCandidates) break;
+    }
+
+    // 2. Wikimedia Commons real photographs to fill out visual choices
+    for (const q of queries.slice(0, 2)) {
+      if (allCandidates.length >= maxCandidates + 2) break;
+      const commonsItems = await listWikimediaCommonsCandidates(q, fetchImpl, 6).catch(() => []);
+      pushUnique(commonsItems);
+    }
+
+    return {
+      queries,
+      candidates: allCandidates
+        .sort((a, b) => (b.priority || 0) - (a.priority || 0))
+        .slice(0, maxCandidates)
+        .map(({ url, thumbUrl, title, engine }) => ({ url, thumbUrl, title, engine })),
+    };
+  }
+
+  async function applyCandidateUrl(draftId, imageUrl, title = 'Selected photograph', engine = 'selected-candidate') {
+    const cleanUrl = String(imageUrl || '').trim();
+    if (!/^https?:\/\/\S+/i.test(cleanUrl)) {
+      const err = new Error('A valid HTTPS image URL is required.');
       err.statusCode = 400;
       throw err;
     }
 
-    let result = null;
-
-    // 1. Direct HTTPS image URL pasted by user
-    if (/^https?:\/\/\S+/i.test(raw)) {
-      const downloaded = await fetchImageBuffer(raw, 15000);
-      result = {
-        ...downloaded,
-        sourceTitle: 'Direct image URL',
-        engine: 'direct-url',
-      };
-    } else {
-      // 2. Wikimedia Commons real bitmap photograph search
-      result = await searchWikimediaCommonsPhoto(raw, fetchImpl);
-
-      // 3. Fallback to Wikipedia article lead photograph
-      if (!result) {
-        result = await searchWikipediaArticlePhoto(raw, fetchImpl);
-      }
-
-      // 4. Broadened keyword fallback (first 3 meaningful words) if specific query had no photo
-      if (!result) {
-        const shorter = cleanSearchQuery(raw).split(' ').slice(0, 3).join(' ');
-        if (shorter && shorter !== cleanSearchQuery(raw)) {
-          result =
-            (await searchWikimediaCommonsPhoto(shorter, fetchImpl)) ||
-            (await searchWikipediaArticlePhoto(shorter, fetchImpl));
-        }
-      }
-    }
-
-    if (!result) {
-      const err = new Error(
-        `No real photograph found for "${raw}". Try a clearer English search phrase (e.g. "Taj Mahal Agra", "Dandi March 1930") or upload a photo from your device.`,
-      );
-      err.statusCode = 404;
-      throw err;
-    }
-
+    const downloaded = await fetchImageBuffer(cleanUrl, 15000);
     ensureDir();
-    const targetPath = path.join(illustrationsDir, `draft-${draftId}${result.ext}`);
+    const targetPath = path.join(illustrationsDir, `draft-${draftId}${downloaded.ext}`);
     removeOldDraftFiles(draftId, targetPath);
-    fs.writeFileSync(targetPath, result.buffer);
+    fs.writeFileSync(targetPath, downloaded.buffer);
 
     return {
       filePath: targetPath,
-      mime: result.mime,
-      bytes: result.buffer.length,
-      model: result.sourceTitle,
-      engine: result.engine,
+      mime: downloaded.mime,
+      bytes: downloaded.buffer.length,
+      model: title,
+      engine,
+      selectedUrl: cleanUrl,
     };
+  }
+
+  /**
+   * Fetches curated real photographs (Wikipedia lead photos first, then Wikimedia Commons)
+   * with AI + Hinglish query normalization, applies the best match, and returns up to 6
+   * visual candidates so the user can swap in 1 click if desired.
+   */
+  async function generateForDraft(draftId, queryOrUrl) {
+    const raw = String(queryOrUrl || '').trim();
+    if (!raw) {
+      const err = new Error('Enter a photo search topic (e.g. "Subhas Chandra Bose") or paste an image URL.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Direct HTTPS image URL pasted by user
+    if (/^https?:\/\/\S+/i.test(raw)) {
+      const applied = await applyCandidateUrl(draftId, raw, 'Direct image URL', 'direct-url');
+      return { ...applied, candidates: [] };
+    }
+
+    const { queries, candidates } = await searchCandidates(raw, { maxCandidates: 6 });
+
+    for (const candidate of candidates) {
+      try {
+        const applied = await applyCandidateUrl(draftId, candidate.url, candidate.title, candidate.engine);
+        return {
+          ...applied,
+          queries,
+          candidates,
+        };
+      } catch {
+        // Try next downloadable candidate
+      }
+    }
+
+    const err = new Error(
+      `No real photograph found for "${raw}". Try a clearer subject name (e.g. "Subhas Chandra Bose", "Taj Mahal Agra") or upload a photo from your device.`,
+    );
+    err.statusCode = 404;
+    throw err;
   }
 
   function removeForDraft(draftId, currentPath = null) {
@@ -320,6 +434,8 @@ export function createIllustrationGenerator({ config, fetchImpl = fetch } = {}) 
     isConfigured() {
       return true;
     },
+    searchCandidates,
+    applyCandidateUrl,
     generateForDraft,
     saveUploadedBase64,
     removeForDraft,
