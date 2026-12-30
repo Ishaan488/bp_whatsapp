@@ -192,7 +192,9 @@ export function createRepositories(db) {
       mode,
       topic = null,
       language = 'hi',
-      theme = 'warm_paper',
+      theme = 'auto',
+      orientation = 'portrait',
+      custom_palette = null,
       badge_text,
       title,
       body_text,
@@ -206,18 +208,28 @@ export function createRepositories(db) {
       status = 'pending',
       now = new Date().toISOString(),
     }) {
+      const serializedPalette =
+        custom_palette && typeof custom_palette === 'object'
+          ? JSON.stringify(custom_palette)
+          : typeof custom_palette === 'string'
+            ? custom_palette
+            : null;
+
       const result = db.prepare(`
         INSERT INTO drafts (
-          mode, topic, language, theme, badge_text, title, body_text, caption,
+          mode, topic, language, theme, orientation, custom_palette,
+          badge_text, title, body_text, caption,
           company_name, company_tagline, company_contact,
           illustration_prompt, bg_image_path, bg_opacity,
           status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         mode,
         topic,
         language,
         theme,
+        orientation === 'landscape' ? 'landscape' : 'portrait',
+        serializedPalette,
         badge_text,
         title,
         body_text,
@@ -243,6 +255,8 @@ export function createRepositories(db) {
       const allowed = [
         'language',
         'theme',
+        'orientation',
+        'custom_palette',
         'badge_text',
         'title',
         'body_text',
@@ -261,7 +275,11 @@ export function createRepositories(db) {
       for (const key of allowed) {
         if (fields[key] !== undefined) {
           sets.push(`${key} = ?`);
-          values.push(fields[key]);
+          if (key === 'custom_palette' && fields[key] && typeof fields[key] === 'object') {
+            values.push(JSON.stringify(fields[key]));
+          } else {
+            values.push(fields[key]);
+          }
         }
       }
 

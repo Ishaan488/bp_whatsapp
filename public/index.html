@@ -123,7 +123,7 @@
               <span>Download PNG</span>
             </a>
 
-            <span class="proof-spec tabular">1080 × 1350 · 4:5 PNG</span>
+            <span id="proofSpec" class="proof-spec tabular">1080 × 1350 · 4:5 PNG</span>
           </div>
         </div>
       </aside>
@@ -281,8 +281,28 @@
                   <span id="bgStatusHint" class="meta-hint">No photo</span>
                 </div>
 
+                <div class="field">
+                  <label>Poster orientation</label>
+                  <div class="segmented" role="group" aria-label="Poster orientation">
+                    <button type="button" class="seg-btn active" data-orientation="portrait" id="orientPortrait">
+                      Portrait (4:5)
+                    </button>
+                    <button type="button" class="seg-btn" data-orientation="landscape" id="orientLandscape">
+                      Landscape (4:3)
+                    </button>
+                  </div>
+                </div>
+
                 <div id="themeSwatches" class="theme-grid" role="group" aria-label="Poster color theme">
-                  <button type="button" class="theme-swatch active" data-theme-id="warm_paper">
+                  <button type="button" class="theme-swatch theme-swatch-auto active" data-theme-id="auto" id="swatchAuto">
+                    <span class="swatch-chip" id="swatchAutoChip" aria-hidden="true">
+                      <span style="background:#fbf2df"></span>
+                      <span style="background:#b8420c"></span>
+                      <span style="background:#221a13"></span>
+                    </span>
+                    <span class="swatch-label" id="swatchAutoLabel">Topic auto</span>
+                  </button>
+                  <button type="button" class="theme-swatch" data-theme-id="warm_paper">
                     <span class="swatch-chip" aria-hidden="true">
                       <span style="background:#f6ebd6"></span>
                       <span style="background:#8b1619"></span>

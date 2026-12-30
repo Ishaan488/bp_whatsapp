@@ -1,13 +1,44 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 
+const colorThemeSchema = z.object({
+  name: z.string().min(2).max(40).optional(),
+  canvas_bg: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  dark_mode: z.boolean().optional(),
+});
+
 const generatedNoteSchema = z.object({
   badge_text: z.string().min(2).max(60),
   title: z.string().min(3).max(140),
   lines: z.array(z.string().min(3).max(240)).min(4).max(6),
   caption: z.string().min(5).max(900),
   illustration_prompt: z.string().min(5).max(320).optional(),
+  color_theme: colorThemeSchema.optional(),
 });
+
+function inferFallbackColorTheme(text = '') {
+  const s = String(text || '').toLowerCase();
+  if (/(freedom|independence|bose|gandhi|tiranga|flag|republic|azad|revolution|swaraj|port blair|andaman|स्वतंत्रता|तिरंगा|नेताजी|आज़ादी|सुभाष|पोर्ट ब्लेयर|अंडमान)/.test(s)) {
+    return { name: 'Saffron Heritage', canvas_bg: '#fbf2df', accent: '#c2410c', dark_mode: false };
+  }
+  if (/(space|isro|nasa|moon|rocket|cosmos|astron|satellite|planet|chandrayaan|अंतरिक्ष|चंद्रयान|चंद्रमा|इसरो|उपग्रह)/.test(s)) {
+    return { name: 'Cosmic Indigo', canvas_bg: '#141926', accent: '#e2a93b', dark_mode: true };
+  }
+  if (/(nature|forest|tree|river|ocean|island|environment|earth|plant|botan|green|पर्यावरण|प्रकृति|द्वीप|नदी)/.test(s)) {
+    return { name: 'Botanical Sage', canvas_bg: '#f1f6f1', accent: '#1d5c3e', dark_mode: false };
+  }
+  if (/(science|tech|computer|internet|invent|medical|physics|ai|print|press|विज्ञान|प्रिंट|तकनीक)/.test(s)) {
+    return { name: 'Archival Cobalt', canvas_bg: '#f2f6fb', accent: '#1d4675', dark_mode: false };
+  }
+  if (/(cinema|film|art|music|poet|literature|theatre|culture|सिनेमा|संगीत|कला|साहित्य)/.test(s)) {
+    return { name: 'Velvet Burgundy', canvas_bg: '#f9f2ef', accent: '#7f1d38', dark_mode: false };
+  }
+  if (/(war|battle|army|navy|soldier|fort|empire|king|युद्ध|सेना|किला)/.test(s)) {
+    return { name: 'Bronze Chronicle', canvas_bg: '#f5efe3', accent: '#7c2d12', dark_mode: false };
+  }
+  return { name: 'Editorial Parchment', canvas_bg: '#f6ebd6', accent: '#8b1619', dark_mode: false };
+}
 
 const HINDI_MONTHS = [
   'जनवरी',
@@ -106,6 +137,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
         ].join('\n'),
         caption: `[सैंपल ड्राफ्ट] ${cleanTopic} — इस सप्ताह का छोटा सा विचार। बंद करने के लिए STOP लिखें।`,
         illustration_prompt: 'Offset printing press machine',
+        color_theme: inferFallbackColorTheme(cleanTopic),
       };
     }
 
@@ -126,6 +158,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
       ].join('\n'),
       caption: `[सैंपल ड्राफ्ट] आज का इतिहास (${dateInfo.hiFull}): कैसे एक छोटे कमरे से आधुनिक सिनेमा की शुरुआत हुई। बंद करने के लिए STOP लिखें।`,
       illustration_prompt: 'Lumiere brothers 1895',
+      color_theme: { name: 'Parisian Cinema', canvas_bg: '#f8f1ee', accent: '#7f1d38', dark_mode: false },
     };
   }
 
@@ -149,6 +182,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
         ].join('\n'),
         caption: `[Sample Draft] ${cleanTopic} — Is hafte ke 5 quick points. Opt out ke liye STOP reply karein.`,
         illustration_prompt: 'Offset printing press machine',
+        color_theme: inferFallbackColorTheme(cleanTopic),
       };
     }
 
@@ -169,6 +203,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
       ].join('\n'),
       caption: `[Sample Draft] On This Day (${dateInfo.enFull}): Paris ke ek chhote room se cinema ki shuruaat. Opt out ke liye STOP reply karein.`,
       illustration_prompt: 'Lumiere brothers 1895',
+      color_theme: { name: 'Parisian Cinema', canvas_bg: '#f8f1ee', accent: '#7f1d38', dark_mode: false },
     };
   }
 
@@ -192,6 +227,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
       ].join('\n'),
       caption: `[Sample Draft] ${cleanTopic} — Five quick thoughts worth sharing this week. Reply STOP to opt out.`,
       illustration_prompt: 'Offset printing press machine',
+      color_theme: inferFallbackColorTheme(cleanTopic),
     };
   }
 
@@ -212,6 +248,7 @@ function buildMockNote({ mode, topic, language, dateInfo }) {
     ].join('\n'),
     caption: `[Sample Draft] On This Day (${dateInfo.enFull}): How a quiet room in Paris launched modern cinema. Reply STOP to opt out.`,
     illustration_prompt: 'Lumiere brothers 1895',
+    color_theme: { name: 'Parisian Cinema', canvas_bg: '#f8f1ee', accent: '#7f1d38', dark_mode: false },
   };
 }
 
@@ -257,7 +294,8 @@ function buildPrompt({ mode, topic, language, dateInfo }) {
       '  "title": "Compelling concise headline (3-7 words)",',
       '  "lines": [exactly 5 crisp short sentences, each 8-16 words, practical and easy to read],',
       `  "caption": "Friendly 1-2 sentence WhatsApp caption ending with: ${lang.optOut}",`,
-      '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL photograph matching this topic (e.g. Offset printing press, Gutenberg Bible, Business handshake)"',
+      '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL photograph matching this topic (e.g. Offset printing press, Gutenberg Bible, Business handshake)",',
+      '  "color_theme": { "name": "2-3 word theme name fitting this topic", "canvas_bg": "#hex (tasteful very light archival paper tint OR rich dark ink surface)", "accent": "#hex (distinctive editorial accent color matching the topic mood — vary across saffron, forest green, royal navy, teal, burgundy, bronze, indigo, etc.)", "dark_mode": false }',
       '}',
       'Keep tone warm, intelligent, grounded, and non-salesy.',
     ].join('\n');
@@ -274,7 +312,8 @@ function buildPrompt({ mode, topic, language, dateInfo }) {
     `  "title": "${lang.dateLabel}" (use this exact date as the bold poster header),`,
     '  "lines": [exactly 5 crisp short narrative lines telling the story, each 8-16 words, final line a brief reflection],',
     `  "caption": "Friendly 1-2 sentence WhatsApp caption ending with: ${lang.optOut}",`,
-    '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL historical archival photograph of this exact event, person, or monument (e.g. Indian National Congress 1885, Lumiere brothers 1895, Dandi March 1930)"',
+    '  "illustration_prompt": "Concise 2-5 word English Wikipedia/Wikimedia search query for a REAL historical archival photograph of this exact event, person, or monument (e.g. Indian National Congress 1885, Lumiere brothers 1895, Dandi March 1930)",',
+    '  "color_theme": { "name": "2-3 word theme name fitting this historical event", "canvas_bg": "#hex (tasteful light archival paper tint OR rich dark surface if space/night)", "accent": "#hex (distinctive editorial accent matching the event — e.g. deep saffron, forest emerald, naval indigo, burgundy, teal, warm bronze)", "dark_mode": false }',
     '}',
     'Avoid unverified trivia. Keep tone warm, accurate, and editorial.',
   ].join('\n');
@@ -357,6 +396,19 @@ export function createAiGenerator({ config, clientFactory } = {}) {
     const parsedJson = extractJsonObject(rawOutput);
     const validated = generatedNoteSchema.parse(parsedJson);
 
+    const bodyText = validated.lines.map((l) => l.trim()).join('\n');
+    const fallbackTheme = inferFallbackColorTheme(`${cleanTopic} ${validated.title} ${bodyText}`);
+    const aiTheme = validated.color_theme;
+    const color_theme =
+      aiTheme?.canvas_bg && aiTheme?.accent
+        ? {
+            name: (aiTheme.name || fallbackTheme.name).trim(),
+            canvas_bg: aiTheme.canvas_bg,
+            accent: aiTheme.accent,
+            dark_mode: Boolean(aiTheme.dark_mode),
+          }
+        : fallbackTheme;
+
     return {
       source: 'gemini',
       model: usedModel,
@@ -365,10 +417,11 @@ export function createAiGenerator({ config, clientFactory } = {}) {
       topic: cleanTopic,
       badge_text: validated.badge_text.trim(),
       title: validated.title.trim(),
-      body_text: validated.lines.map((l) => l.trim()).join('\n'),
+      body_text: bodyText,
       caption: validated.caption.trim(),
       illustration_prompt:
         validated.illustration_prompt?.trim() || cleanTopic,
+      color_theme,
     };
   }
 

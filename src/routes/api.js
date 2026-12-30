@@ -7,11 +7,18 @@ import {
   verifyPassword,
 } from '../utils/auth.js';
 import { getMetaErrorHint } from '../services/whatsapp.js';
-import { POSTER_THEMES, VALID_THEME_IDS } from '../services/posterRenderer.js';
+import {
+  POSTER_THEMES,
+  VALID_THEME_IDS,
+  VALID_ORIENTATIONS,
+  resolveDraftTheme,
+} from '../services/posterRenderer.js';
 
 const VISUAL_FIELDS = [
   'language',
   'theme',
+  'orientation',
+  'custom_palette',
   'badge_text',
   'title',
   'body_text',
@@ -40,13 +47,15 @@ const generateDraftSchema = z.object({
   mode: z.enum(['history', 'article']).default('history'),
   topic: z.string().max(160).optional().default(''),
   language: z.enum(['en', 'hi', 'hinglish']).optional().default('hi'),
-  theme: z.enum(VALID_THEME_IDS).optional().default('warm_paper'),
+  theme: z.enum(VALID_THEME_IDS).optional().default('auto'),
+  orientation: z.enum(VALID_ORIENTATIONS).optional().default('portrait'),
   useMock: z.boolean().optional().default(false),
 });
 
 const patchDraftSchema = z.object({
   language: z.enum(['en', 'hi', 'hinglish']).optional(),
   theme: z.enum(VALID_THEME_IDS).optional(),
+  orientation: z.enum(VALID_ORIENTATIONS).optional(),
   badge_text: z.string().min(1).max(60).optional(),
   title: z.string().min(1).max(160).optional(),
   body_text: z.string().min(1).max(3000).optional(),
@@ -264,9 +273,21 @@ export function createApiRouter({
   });
 
   // Drafts
+  function enrichDraft(draft) {
+    if (!draft) return draft;
+    const topicTheme = resolveDraftTheme({ ...draft, theme: 'auto' });
+    return {
+      ...draft,
+      topic_theme_preview: {
+        label: topicTheme.label,
+        swatch: topicTheme.swatch,
+      },
+    };
+  }
+
   router.get('/drafts', (req, res) => {
     const list = repos.drafts.listAll().map((draft) => ({
-      ...draft,
+      ...enrichDraft(draft),
       logSummary: repos.sendLogs.getSummaryByDraft(draft.id),
     }));
     return res.json({ drafts: list });
@@ -279,7 +300,7 @@ export function createApiRouter({
       return res.status(404).json({ error: `Draft #${id} not found.` });
     }
     return res.json({
-      draft,
+      draft: enrichDraft(draft),
       logSummary: repos.sendLogs.getSummaryByDraft(id),
     });
   });
@@ -298,6 +319,8 @@ export function createApiRouter({
       topic: note.topic,
       language: note.language || parsed.language,
       theme: parsed.theme,
+      orientation: parsed.orientation,
+      custom_palette: note.color_theme || null,
       badge_text: note.badge_text,
       title: note.title,
       body_text: note.body_text,
@@ -327,7 +350,7 @@ export function createApiRouter({
 
     return res.status(201).json({
       ok: true,
-      draft,
+      draft: enrichDraft(draft),
       generationMeta: {
         source: note.source,
         model: note.model,
@@ -351,7 +374,7 @@ export function createApiRouter({
     const updated = repos.drafts.updateEditable(id, parsed, { invalidateMedia: visualChanged });
     return res.json({
       ok: true,
-      draft: updated,
+      draft: enrichDraft(updated),
       mediaInvalidated: visualChanged,
     });
   });
@@ -380,7 +403,7 @@ export function createApiRouter({
 
     return res.json({
       ok: true,
-      draft: updated,
+      draft: enrichDraft(updated),
       illustration: {
         mime: generated.mime,
         bytes: generated.bytes,

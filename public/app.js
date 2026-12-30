@@ -16,7 +16,8 @@ const state = {
   search: '',
   genMode: 'history',
   genLanguage: 'hi',
-  selectedTheme: 'warm_paper',
+  selectedTheme: 'auto',
+  selectedOrientation: 'portrait',
   activeTab: 'compose',
   isDirty: false,
   pollTimer: null,
@@ -427,11 +428,36 @@ function renderDraftSelector() {
   }
 }
 
-function syncThemeSwatches(themeId) {
-  state.selectedTheme = themeId || 'warm_paper';
+function syncThemeSwatches(themeId, draft = null) {
+  state.selectedTheme = themeId || 'auto';
   document.querySelectorAll('.theme-swatch[data-theme-id]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeId === state.selectedTheme);
   });
+
+  const preview = draft?.topic_theme_preview;
+  const labelEl = el('swatchAutoLabel');
+  const chipEl = el('swatchAutoChip');
+  if (preview && labelEl && chipEl) {
+    labelEl.textContent = `Topic auto · ${preview.label}`;
+    const spans = chipEl.querySelectorAll('span');
+    if (Array.isArray(preview.swatch) && spans.length === 3) {
+      spans[0].style.background = preview.swatch[0];
+      spans[1].style.background = preview.swatch[1];
+      spans[2].style.background = preview.swatch[2];
+    }
+  } else if (labelEl) {
+    labelEl.textContent = 'Topic auto';
+  }
+}
+
+function syncOrientationUi(orientation) {
+  state.selectedOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+  const isLand = state.selectedOrientation === 'landscape';
+  document.querySelectorAll('[data-orientation]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.orientation === state.selectedOrientation);
+  });
+  el('previewFrame').classList.toggle('is-landscape', isLand);
+  el('proofSpec').textContent = isLand ? '1440 × 1080 · 4:3 PNG' : '1080 × 1350 · 4:5 PNG';
 }
 
 function syncBackgroundControls(draft) {
@@ -472,7 +498,8 @@ function populateDraftForm() {
     el('fieldTitle').value = '';
     el('fieldBody').value = '';
     el('fieldCaption').value = '';
-    syncThemeSwatches(state.selectedTheme);
+    syncThemeSwatches(state.selectedTheme, null);
+    syncOrientationUi(state.selectedOrientation);
     syncBackgroundControls(null);
     setDirty(false);
     updateLineCounter();
@@ -484,7 +511,8 @@ function populateDraftForm() {
   el('fieldTitle').value = draft.title || '';
   el('fieldBody').value = draft.body_text || '';
   el('fieldCaption').value = draft.caption || '';
-  syncThemeSwatches(draft.theme || 'warm_paper');
+  syncThemeSwatches(draft.theme || 'auto', draft);
+  syncOrientationUi(draft.orientation || 'portrait');
   syncBackgroundControls(draft);
   setDirty(false);
   updateLineCounter();
@@ -846,7 +874,8 @@ async function handleGenerateDraft() {
         mode: state.genMode,
         topic,
         language: state.genLanguage,
-        theme: state.selectedTheme,
+        theme: 'auto',
+        orientation: state.selectedOrientation,
       }),
     });
     const sourceLabel =
@@ -877,6 +906,7 @@ async function handleSaveDraft(e) {
       method: 'PATCH',
       body: JSON.stringify({
         theme: state.selectedTheme,
+        orientation: state.selectedOrientation,
         badge_text: el('fieldBadge').value.trim(),
         title: el('fieldTitle').value.trim(),
         body_text: el('fieldBody').value.trim(),
@@ -888,6 +918,7 @@ async function handleSaveDraft(e) {
 
     const idx = state.drafts.findIndex((d) => d.id === draft.id);
     if (idx !== -1) state.drafts[idx] = res.draft;
+    syncThemeSwatches(res.draft.theme || 'auto', res.draft);
     setDirty(false);
     renderDraftSelector();
     loadPosterPreview(draft.id);
@@ -1018,15 +1049,39 @@ function bindEvents() {
     });
   });
 
+  // Instant orientation switch (Portrait 4:5 / Landscape 4:3)
+  document.querySelectorAll('[data-orientation]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nextOrient = btn.dataset.orientation;
+      if (nextOrient === state.selectedOrientation) return;
+      syncOrientationUi(nextOrient);
+      haptic(8);
+
+      const draft = getActiveDraft();
+      if (!draft) return;
+      try {
+        const res = await apiFetch(`/api/drafts/${draft.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ orientation: nextOrient }),
+        });
+        const idx = state.drafts.findIndex((d) => d.id === draft.id);
+        if (idx !== -1) state.drafts[idx] = res.draft;
+        loadPosterPreview(draft.id);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
   // Instant theme swatch switch
   el('themeSwatches').addEventListener('click', async (e) => {
     const swatch = e.target.closest('.theme-swatch[data-theme-id]');
     if (!swatch) return;
     const themeId = swatch.dataset.themeId;
-    syncThemeSwatches(themeId);
+    const draft = getActiveDraft();
+    syncThemeSwatches(themeId, draft);
     haptic(8);
 
-    const draft = getActiveDraft();
     if (!draft) return;
     try {
       const res = await apiFetch(`/api/drafts/${draft.id}`, {
@@ -1035,6 +1090,7 @@ function bindEvents() {
       });
       const idx = state.drafts.findIndex((d) => d.id === draft.id);
       if (idx !== -1) state.drafts[idx] = res.draft;
+      syncThemeSwatches(res.draft.theme || 'auto', res.draft);
       loadPosterPreview(draft.id);
     } catch (err) {
       showToast(err.message, true);
