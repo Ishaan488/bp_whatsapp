@@ -1530,13 +1530,13 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 40px;
+  height: 42px;
+  padding: 0;
   font-size: 13px;
-  padding: 9px 0;
+  line-height: 1;
   border-bottom: 1px solid var(--border);
 }
-.kv-row:first-child { padding-top: 6px; }
-.kv-row:last-child { border-bottom: none; padding-bottom: 2px; min-height: 34px; }
+.kv-row:last-child { border-bottom: none; }
 .kv-row > span:first-child { color: var(--text-muted); font-size: 12.5px; }
 
 /* Switch */
