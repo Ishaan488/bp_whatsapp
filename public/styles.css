@@ -1409,7 +1409,10 @@ select:focus-visible {
 /* Mounted Overlays (Visibility + Emil Kowalski Easing) */
 .sheet-backdrop {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 60;
   background: var(--backdrop);
   backdrop-filter: blur(3px);
@@ -1498,6 +1501,12 @@ select:focus-visible {
   transition: transform 140ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
+.close-btn .icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
 .close-btn:active { transform: scale(0.93); }
 
 .sheet-body { padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 18px; }
@@ -1515,18 +1524,20 @@ select:focus-visible {
 .settings-heading { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
 .settings-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.kv-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.kv-list { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
 .kv-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  min-height: 40px;
   font-size: 13px;
-  padding-bottom: 7px;
+  padding: 9px 0;
   border-bottom: 1px solid var(--border);
 }
-.kv-row:last-child { border-bottom: none; padding-bottom: 0; }
-.kv-row > span:first-child { color: var(--text-muted); font-size: 12px; }
+.kv-row:first-child { padding-top: 6px; }
+.kv-row:last-child { border-bottom: none; padding-bottom: 2px; min-height: 34px; }
+.kv-row > span:first-child { color: var(--text-muted); font-size: 12.5px; }
 
 /* Switch */
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
