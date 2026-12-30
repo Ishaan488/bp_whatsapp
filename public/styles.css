@@ -688,38 +688,39 @@ select:focus-visible {
 .uiverse-sq-3 {
   margin-top: -25px;
   margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 150ms infinite;
+  animation: loader_5191 675ms ease-in-out 150ms infinite alternate;
 }
 
 .uiverse-sq-4 {
   margin-left: -25px;
-  animation: loader_5191 675ms ease-in-out 225ms infinite;
+  animation: loader_5191 675ms ease-in-out 225ms infinite alternate;
 }
 
 .uiverse-sq-5 {
-  animation: loader_5191 675ms ease-in-out 300ms infinite;
+  background: var(--brand);
+  animation: loader_5191 675ms ease-in-out 300ms infinite alternate;
 }
 
 .uiverse-sq-6 {
   margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 375ms infinite;
+  animation: loader_5191 675ms ease-in-out 375ms infinite alternate;
 }
 
 .uiverse-sq-7 {
   margin-top: 15px;
   margin-left: -25px;
-  animation: loader_5191 675ms ease-in-out 450ms infinite;
+  animation: loader_5191 675ms ease-in-out 450ms infinite alternate;
 }
 
 .uiverse-sq-8 {
   margin-top: 15px;
-  animation: loader_5191 675ms ease-in-out 525ms infinite;
+  animation: loader_5191 675ms ease-in-out 525ms infinite alternate;
 }
 
 .uiverse-sq-9 {
   margin-top: 15px;
   margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 600ms infinite;
+  animation: loader_5191 675ms ease-in-out 600ms infinite alternate;
 }
 
 .loader-caption {
