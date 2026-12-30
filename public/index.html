@@ -16,7 +16,7 @@
         } catch (e) {}
       })();
     </script>
-    <link rel="stylesheet" href="/styles.css?v=4" />
+    <link rel="stylesheet" href="/styles.css?v=5" />
   </head>
   <body>
     <!-- Single-row pressroom masthead -->
@@ -98,11 +98,15 @@
           <div class="proof-mat">
             <div class="preview-frame" id="previewFrame">
               <div id="previewBootSkeleton" class="preview-skeleton" aria-hidden="true">
-                <div class="skel-bar skel-w-45"></div>
-                <div class="skel-box"></div>
-                <div class="skel-bar skel-w-80"></div>
-                <div class="skel-bar skel-w-65"></div>
-                <div class="skel-bar skel-w-70"></div>
+                <div class="ambient-mesh">
+                  <span class="ambient-orb orb-1"></span>
+                  <span class="ambient-orb orb-2"></span>
+                  <span class="ambient-orb orb-3"></span>
+                </div>
+                <div class="shimmer-pill">
+                  <span class="pulse-orb" aria-hidden="true"></span>
+                  <span class="shimmer-label-text">Preparing pressroom…</span>
+                </div>
               </div>
               <div id="previewEmpty" class="preview-empty hidden">
                 <div class="empty-monogram" aria-hidden="true">bp</div>
@@ -111,9 +115,14 @@
                 <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
               </div>
               <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
+                <div class="ambient-mesh" aria-hidden="true">
+                  <span class="ambient-orb orb-1"></span>
+                  <span class="ambient-orb orb-2"></span>
+                  <span class="ambient-orb orb-3"></span>
+                </div>
                 <div class="shimmer-pill">
-                  <span class="spinner" aria-hidden="true"></span>
-                  <span id="shimmerLabel" class="shimmer-label-text">Rendering proof…</span>
+                  <span class="pulse-orb" aria-hidden="true"></span>
+                  <span id="shimmerLabel" class="shimmer-label-text">Developing proof…</span>
                 </div>
               </div>
               <img id="posterPreview" class="poster-img hidden" alt="Live rendered poster proof" />
@@ -821,6 +830,6 @@
     <!-- Sonner-inspired Toast -->
     <div id="toast" class="toast" data-open="false" role="status" aria-live="polite" aria-hidden="true"></div>
 
-    <script type="module" src="/app.js?v=4"></script>
+    <script type="module" src="/app.js?v=5"></script>
   </body>
 </html>

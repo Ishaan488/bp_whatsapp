@@ -684,7 +684,7 @@ function populateDraftForm() {
   updateApproveButtons();
 }
 
-function loadPosterPreview(draftId, shimmerText = 'Rendering proof…') {
+function loadPosterPreview(draftId, shimmerText = 'Developing proof…') {
   const img = el('posterPreview');
   const empty = el('previewEmpty');
   const mobThumb = el('mobileSummaryThumb');
