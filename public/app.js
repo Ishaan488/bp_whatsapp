@@ -33,6 +33,37 @@ const state = {
 
 const el = (id) => document.getElementById(id);
 
+function setButtonBusy(btn, busy, busyLabel = 'Working…') {
+  if (!btn) return;
+  if (busy) {
+    if (!btn.dataset.origHtml) {
+      btn.dataset.origHtml = btn.innerHTML;
+    }
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(busyLabel)}</span>`;
+  } else {
+    btn.classList.remove('is-busy');
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+    btn.disabled = false;
+  }
+}
+
+function setProofShimmer(visible, message = 'Rendering proof…') {
+  const shimmer = el('previewShimmer');
+  const label = el('shimmerLabel');
+  if (label && message) label.textContent = message;
+  if (shimmer) shimmer.classList.toggle('hidden', !visible);
+}
+
+function hideBootSkeleton() {
+  const skel = el('previewBootSkeleton');
+  if (skel) skel.classList.add('hidden');
+}
+
 function haptic(ms = 10) {
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -255,7 +286,10 @@ function updateLineCounter() {
     .value.split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean).length;
-  el('lineCounter').textContent = `${pluralize(lines, 'line', 'lines')} · 5 ideal`;
+  const counter = el('lineCounter');
+  counter.textContent = `${pluralize(lines, 'line', 'lines')} · 5 ideal`;
+  counter.classList.toggle('hint-ok', lines >= 4 && lines <= 5);
+  counter.classList.toggle('hint-warn', lines > 6);
 }
 
 function updateSendModeUi() {
@@ -460,6 +494,13 @@ function syncOrientationUi(orientation) {
   el('proofSpec').textContent = isLand ? '1440 × 1080 · 4:3 PNG' : '1080 × 1350 · 4:5 PNG';
 }
 
+function showPhotoCandidatesSkeleton() {
+  const wrap = el('photoCandidatesWrap');
+  const grid = el('photoCandidatesGrid');
+  wrap.classList.remove('hidden');
+  grid.innerHTML = Array.from({ length: 6 }, () => '<div class="skel-card" aria-hidden="true"></div>').join('');
+}
+
 function renderPhotoCandidates(candidates = [], selectedUrl = null) {
   const wrap = el('photoCandidatesWrap');
   const grid = el('photoCandidatesGrid');
@@ -487,6 +528,17 @@ function renderPhotoCandidates(candidates = [], selectedUrl = null) {
       `;
     })
     .join('');
+
+  // Gracefully hide any broken remote thumbnail instead of showing a broken-image icon
+  grid.querySelectorAll('img').forEach((img) => {
+    img.addEventListener('error', () => {
+      const card = img.closest('.photo-cand-btn');
+      if (card) card.remove();
+      if (!grid.querySelector('.photo-cand-btn')) {
+        wrap.classList.add('hidden');
+      }
+    });
+  });
 }
 
 function syncBackgroundControls(draft) {
@@ -515,9 +567,12 @@ function populateDraftForm() {
   const saveBtn = el('btnSaveDraft');
   const dlBtn = el('btnDownloadPng');
 
+  hideBootSkeleton();
+
   if (!draft) {
     img.classList.add('hidden');
     empty.classList.remove('hidden');
+    setProofShimmer(false);
     el('mobileSummaryThumb').classList.add('hidden');
     el('mobileSummaryEmpty').classList.remove('hidden');
     saveBtn.disabled = true;
@@ -557,27 +612,27 @@ function populateDraftForm() {
   updateApproveButtons();
 }
 
-function loadPosterPreview(draftId) {
+function loadPosterPreview(draftId, shimmerText = 'Rendering proof…') {
   const img = el('posterPreview');
   const empty = el('previewEmpty');
-  const shimmer = el('previewShimmer');
   const mobThumb = el('mobileSummaryThumb');
   const mobEmpty = el('mobileSummaryEmpty');
   const url = `/api/drafts/${draftId}/poster.png?t=${Date.now()}`;
 
+  hideBootSkeleton();
   empty.classList.add('hidden');
   img.classList.add('is-loading');
-  shimmer.classList.remove('hidden');
+  setProofShimmer(true, shimmerText);
 
   img.onload = () => {
-    shimmer.classList.add('hidden');
+    setProofShimmer(false);
     img.classList.remove('hidden', 'is-loading');
     mobThumb.src = url;
     mobThumb.classList.remove('hidden');
     mobEmpty.classList.add('hidden');
   };
   img.onerror = () => {
-    shimmer.classList.add('hidden');
+    setProofShimmer(false);
     img.classList.remove('is-loading');
     showToast('Failed to render poster PNG. Check server logs.', true);
   };
@@ -728,7 +783,8 @@ function renderLogsPayload(payload) {
 
   const list = el('logsList');
   if (!logs || logs.length === 0) {
-    list.innerHTML = '<div class="list-empty">No delivery attempts recorded for this draft.</div>';
+    list.innerHTML =
+      '<div class="list-empty"><span>No deliveries recorded yet. Use "Send test to me" or "Approve &amp; send" above.</span></div>';
   } else {
     list.innerHTML = logs
       .map((row) => {
@@ -892,11 +948,14 @@ async function handleGenerateDraft() {
   }
 
   const genBtn = el('btnGenerateDraft');
-  const quickBtn = el('btnQuickDraft');
   const emptyBtn = el('btnEmptyGenerate');
-  genBtn.disabled = true;
-  quickBtn.disabled = true;
-  emptyBtn.disabled = true;
+  setButtonBusy(genBtn, true, 'Generating…');
+  setButtonBusy(emptyBtn, true, 'Generating…');
+  setProofShimmer(true, 'Writing editorial copy & palette…');
+
+  const stageTimer = setTimeout(() => {
+    setProofShimmer(true, 'Finding archival photo & rendering proof…');
+  }, 1900);
 
   try {
     const res = await apiFetch('/api/drafts/generate', {
@@ -911,15 +970,17 @@ async function handleGenerateDraft() {
     });
     const sourceLabel =
       res.generationMeta?.source === 'mock' ? ' (sample mode)' : ` (${res.generationMeta?.model})`;
-    showToast(`Draft #${res.draft.id} created${sourceLabel}.`);
+    haptic(12);
+    showToast(`Draft #${res.draft.id} ready${sourceLabel}.`);
     setActiveTab('compose');
     await loadDrafts(res.draft.id);
   } catch (err) {
-    showToast(err.message, true);
+    setProofShimmer(false);
+    showToast(err.message, true, 5000);
   } finally {
-    genBtn.disabled = false;
-    quickBtn.disabled = false;
-    emptyBtn.disabled = false;
+    clearTimeout(stageTimer);
+    setButtonBusy(genBtn, false);
+    setButtonBusy(emptyBtn, false);
   }
 }
 
@@ -929,8 +990,7 @@ async function handleSaveDraft(e) {
   if (!draft) return;
 
   const btn = el('btnSaveDraft');
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
+  setButtonBusy(btn, true, 'Saving…');
 
   try {
     const res = await apiFetch(`/api/drafts/${draft.id}`, {
@@ -952,14 +1012,15 @@ async function handleSaveDraft(e) {
     syncThemeSwatches(res.draft.theme || 'auto', res.draft);
     setDirty(false);
     renderDraftSelector();
-    loadPosterPreview(draft.id);
+    if (res.mediaInvalidated) {
+      loadPosterPreview(draft.id, 'Re-rendering proof…');
+    }
     haptic(10);
-    showToast(res.mediaInvalidated ? 'Saved & poster re-rendered.' : 'Caption updated.', false, 2400);
+    showToast(res.mediaInvalidated ? 'Saved & poster re-rendered.' : 'Caption saved.', false, 2400);
   } catch (err) {
     showToast(err.message, true);
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Save & re-render';
+    setButtonBusy(btn, false);
   }
 }
 
@@ -1055,13 +1116,40 @@ function bindEvents() {
     if (e.target === el('settingsBackdrop')) closeSettingsDrawer();
   });
 
-  // Draft selector
+  // Draft selector (guards unsaved copy edits cleanly)
   el('draftSelect').addEventListener('change', async (e) => {
-    state.activeDraftId = e.target.value ? Number(e.target.value) : null;
+    const nextId = e.target.value ? Number(e.target.value) : null;
+    if (state.isDirty && nextId !== state.activeDraftId) {
+      const ok = window.confirm('You have unsaved poster copy changes. Switch drafts and discard them?');
+      if (!ok) {
+        e.target.value = state.activeDraftId ? String(state.activeDraftId) : '';
+        return;
+      }
+    }
+    state.activeDraftId = nextId;
     state.activeDraftDryRunOnly = false;
     renderDraftSelector();
     populateDraftForm();
     await loadLogs();
+  });
+
+  // Warn before closing/reloading tab with unsaved poster copy
+  window.addEventListener('beforeunload', (e) => {
+    if (!state.isDirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  // Offline / online resilience banner
+  window.addEventListener('offline', () => {
+    showBanner('You appear to be offline. Changes cannot be saved until your connection returns.', {
+      isError: true,
+    });
+  });
+  window.addEventListener('online', () => {
+    hideBanner();
+    showToast('Connection restored.', false, 2200);
+    loadStatus().catch(() => {});
   });
 
   // Generator mode & language switches
@@ -1151,13 +1239,14 @@ function bindEvents() {
     }, 240);
   });
 
-  // Real archival/documentary photo search (with 1-click visual candidate picker)
+  // Real archival/documentary photo search (with skeleton + 1-click visual candidate picker)
   el('btnGenIllustration').addEventListener('click', async () => {
     const draft = getActiveDraft();
     if (!draft) return;
     const btn = el('btnGenIllustration');
-    btn.disabled = true;
-    btn.textContent = 'Searching photos…';
+    setButtonBusy(btn, true, 'Searching…');
+    showPhotoCandidatesSkeleton();
+    setProofShimmer(true, 'Finding matching photographs…');
     try {
       const res = await apiFetch(`/api/drafts/${draft.id}/illustration/generate`, {
         method: 'POST',
@@ -1167,7 +1256,7 @@ function bindEvents() {
       if (idx !== -1) state.drafts[idx] = res.draft;
       syncBackgroundControls(res.draft);
       renderPhotoCandidates(res.candidates || [], res.illustration?.selectedUrl || null);
-      loadPosterPreview(draft.id);
+      loadPosterPreview(draft.id, 'Applying photograph…');
       haptic(12);
       const count = Array.isArray(res.candidates) ? res.candidates.length : 0;
       showToast(
@@ -1176,10 +1265,31 @@ function bindEvents() {
           : 'Real photograph applied.',
       );
     } catch (err) {
+      renderPhotoCandidates([]);
+      setProofShimmer(false);
       showToast(err.message, true, 5000);
     } finally {
-      btn.disabled = false;
-      btn.textContent = 'Find real photo';
+      setButtonBusy(btn, false);
+    }
+  });
+
+  // Press Enter in photo search input to search directly (don't submit whole draft form)
+  el('fieldIllustrationPrompt').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!el('btnGenIllustration').disabled) {
+        el('btnGenIllustration').click();
+      }
+    }
+  });
+
+  // Press Enter in custom topic input to generate directly
+  el('topicInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!el('btnGenerateDraft').disabled) {
+        handleGenerateDraft();
+      }
     }
   });
 
@@ -1192,6 +1302,8 @@ function bindEvents() {
     const url = btn.dataset.candUrl;
     const title = btn.dataset.candTitle || 'Selected photograph';
     document.querySelectorAll('.photo-cand-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    btn.classList.add('is-selecting');
+    setProofShimmer(true, 'Updating photograph…');
     haptic(8);
 
     try {
@@ -1202,10 +1314,13 @@ function bindEvents() {
       const idx = state.drafts.findIndex((d) => d.id === draft.id);
       if (idx !== -1) state.drafts[idx] = res.draft;
       syncBackgroundControls(res.draft);
-      loadPosterPreview(draft.id);
+      loadPosterPreview(draft.id, 'Rendering proof…');
       showToast(`Switched photo to "${title}".`, false, 2400);
     } catch (err) {
+      setProofShimmer(false);
       showToast(err.message, true);
+    } finally {
+      btn.classList.remove('is-selecting');
     }
   });
 
@@ -1264,7 +1379,6 @@ function bindEvents() {
   });
 
   el('btnGenerateDraft').addEventListener('click', handleGenerateDraft);
-  el('btnQuickDraft').addEventListener('click', handleGenerateDraft);
   el('btnEmptyGenerate').addEventListener('click', handleGenerateDraft);
 
   // Draft editor dirty tracking
@@ -1299,8 +1413,7 @@ function bindEvents() {
   // Google Sync & Disconnect
   el('btnSyncContacts').addEventListener('click', async () => {
     const btn = el('btnSyncContacts');
-    btn.disabled = true;
-    btn.textContent = 'Syncing…';
+    setButtonBusy(btn, true, 'Syncing…');
     try {
       const res = await apiFetch('/api/google/sync', { method: 'POST' });
       showToast(`Synced ${pluralize(res.uniquePhones, 'unique phone number', 'unique phone numbers')}.`);
@@ -1310,7 +1423,7 @@ function bindEvents() {
       showToast(err.message, true);
       await loadStatus();
     } finally {
-      btn.textContent = 'Sync now';
+      setButtonBusy(btn, false);
       btn.disabled = !state.status?.google?.connected;
     }
   });
@@ -1528,7 +1641,7 @@ function bindEvents() {
     const draft = getActiveDraft();
     if (!draft) return;
     const btn = el('btnTestAdmin');
-    btn.disabled = true;
+    setButtonBusy(btn, true, 'Sending test…');
     try {
       const res = await apiFetch(`/api/drafts/${draft.id}/test-admin`, {
         method: 'POST',
@@ -1539,11 +1652,12 @@ function bindEvents() {
           templateLang: el('templateLangInput').value.trim() || undefined,
         }),
       });
+      haptic(12);
       showToast(`${res.dryRun ? '[DRY RUN] ' : ''}Test sent to ${formatPhone(res.to)}.`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
-      btn.disabled = false;
+      setButtonBusy(btn, false);
     }
   });
 

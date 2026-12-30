@@ -65,14 +65,6 @@
           </svg>
           <span class="btn-label-desktop">Settings</span>
         </button>
-
-        <button id="btnQuickDraft" type="button" class="btn btn-secondary btn-sm">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-          <span>New draft</span>
-        </button>
       </div>
     </header>
 
@@ -100,14 +92,24 @@
 
           <div class="proof-mat">
             <div class="preview-frame" id="previewFrame">
-              <div id="previewEmpty" class="preview-empty">
+              <div id="previewBootSkeleton" class="preview-skeleton" aria-hidden="true">
+                <div class="skel-bar skel-w-45"></div>
+                <div class="skel-box"></div>
+                <div class="skel-bar skel-w-80"></div>
+                <div class="skel-bar skel-w-65"></div>
+                <div class="skel-bar skel-w-70"></div>
+              </div>
+              <div id="previewEmpty" class="preview-empty hidden">
                 <div class="empty-monogram" aria-hidden="true">bp</div>
                 <p class="empty-title">No poster proof yet</p>
-                <p class="empty-copy">Generate a historical note or custom topic to render your 1080×1350 print-ready poster.</p>
+                <p class="empty-copy">Generate a historical note or custom topic to render your print-ready poster.</p>
                 <button id="btnEmptyGenerate" type="button" class="btn btn-primary">Generate first draft</button>
               </div>
               <div id="previewShimmer" class="preview-shimmer hidden" aria-live="polite">
-                <span class="shimmer-label">Rendering proof…</span>
+                <div class="shimmer-pill">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span id="shimmerLabel" class="shimmer-label-text">Rendering proof…</span>
+                </div>
               </div>
               <img id="posterPreview" class="poster-img hidden" alt="Live rendered poster proof" />
             </div>
@@ -220,7 +222,7 @@
                   type="text"
                   class="input"
                   maxlength="160"
-                  placeholder="e.g., Why small weekly updates retain clients longer"
+                  placeholder="e.g., Why quality packaging boosts repeat customer orders"
                 />
               </div>
             </div>
@@ -239,11 +241,11 @@
                 <div class="form-grid-two">
                   <div class="field">
                     <label for="fieldTitle">Heading or date</label>
-                    <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="28 दिसंबर" />
+                    <input id="fieldTitle" type="text" class="input" maxlength="160" placeholder="e.g., 30 दिसंबर or Festive Print Guide" />
                   </div>
                   <div class="field">
                     <label for="fieldBadge">Category pill</label>
-                    <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="आज का इतिहास" />
+                    <input id="fieldBadge" type="text" class="input" maxlength="60" placeholder="e.g., आज का इतिहास or विशेष टिप" />
                   </div>
                 </div>
 
@@ -256,7 +258,7 @@
                     id="fieldBody"
                     class="input textarea"
                     rows="6"
-                    placeholder="Line 1: bold headline&#10;Lines 2–5: four crisp bullet points"
+                    placeholder="Line 1: Bold main headline&#10;Lines 2–5: Four short points (one per line)"
                   ></textarea>
                 </div>
 
@@ -266,7 +268,7 @@
                     id="fieldCaption"
                     class="input textarea"
                     rows="2"
-                    placeholder="Short message sent alongside the poster image."
+                    placeholder="Short greeting sent with the poster. Include 'Reply STOP to opt out'."
                   ></textarea>
                 </div>
               </div>
@@ -343,7 +345,7 @@
                     type="text"
                     class="input"
                     maxlength="400"
-                    placeholder="e.g. Indian National Congress 1885 or https://..."
+                    placeholder="Search in English or Hinglish (e.g., Subhas Chandra Bose, Taj Mahal) or paste image URL"
                   />
                   <div class="illustration-actions">
                     <button id="btnGenIllustration" type="button" class="btn btn-secondary btn-sm" disabled>
@@ -386,9 +388,12 @@
               </div>
 
               <div class="editor-actions">
-                <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
-                  Save &amp; re-render
-                </button>
+                <div class="editor-save-group">
+                  <button id="btnSaveDraft" type="submit" class="btn btn-primary" disabled>
+                    Save &amp; re-render
+                  </button>
+                  <span class="kbd-hint" aria-hidden="true">Ctrl+S</span>
+                </div>
                 <button type="button" class="btn btn-ghost step-link" data-goto-tab="audience">
                   Review audience →
                 </button>
@@ -483,7 +488,11 @@
                   <span class="cell-right">Action</span>
                 </div>
                 <div id="contactsList" class="list-body">
-                  <div class="list-empty">No contacts captured yet.</div>
+                  <div class="list-skeleton" aria-hidden="true">
+                    <div class="skel-row"></div>
+                    <div class="skel-row"></div>
+                    <div class="skel-row"></div>
+                  </div>
                 </div>
               </div>
 
@@ -557,7 +566,7 @@
                     id="adminTestPhoneInput"
                     type="tel"
                     class="input"
-                    placeholder="Uses ADMIN_PHONE_NUMBER if blank"
+                    placeholder="Optional: +91 98765 43210 (blank uses ADMIN_PHONE_NUMBER)"
                   />
                   <button id="btnTestAdmin" type="button" class="btn btn-secondary" disabled>
                     Send test to me
@@ -602,7 +611,10 @@
                   <span class="cell-right">Time</span>
                 </div>
                 <div id="logsList" class="list-body">
-                  <div class="list-empty">No delivery attempts recorded for this draft.</div>
+                  <div class="list-skeleton" aria-hidden="true">
+                    <div class="skel-row"></div>
+                    <div class="skel-row"></div>
+                  </div>
                 </div>
               </div>
             </div>
