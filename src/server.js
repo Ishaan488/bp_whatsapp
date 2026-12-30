@@ -78,9 +78,19 @@ export function createApp(overrides = {}) {
     }),
   );
 
-  // Health endpoint (always reachable)
+  // Health endpoint (verifies SQLite readiness + uptime)
   app.get('/healthz', (_req, res) => {
-    res.json({ ok: true, dryRun: config.DRY_RUN });
+    try {
+      dbHandle.db.prepare('SELECT 1').get();
+      res.json({
+        ok: true,
+        db: 'ok',
+        dryRun: config.DRY_RUN,
+        uptimeSec: Math.round(process.uptime()),
+      });
+    } catch (err) {
+      res.status(503).json({ ok: false, db: 'error', error: err?.message || 'DB unavailable' });
+    }
   });
 
   app.use('/webhook', createWebhookRouter({ repos, config }));
@@ -197,6 +207,12 @@ function startServer() {
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => {
+    console.error('[server] Unhandled promise rejection (caught):', reason);
+  });
+  process.on('uncaughtExceptionMonitor', (err) => {
+    console.error('[server] Uncaught exception:', err);
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

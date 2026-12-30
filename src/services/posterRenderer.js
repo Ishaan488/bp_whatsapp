@@ -319,10 +319,10 @@ function getHeaderTypography(title, isHindi, isLandscape) {
 function getLeadHeadlineTypography(leadLine, isHindi, hasPhoto, isLandscape) {
   const len = String(leadLine || '').length;
   if (isLandscape) {
-    if (len <= 44) return { fontSize: isHindi ? 44 : 42, lineHeight: isHindi ? 1.26 : 1.16 };
-    if (len <= 68) return { fontSize: isHindi ? 40 : 38, lineHeight: isHindi ? 1.28 : 1.18 };
-    if (len <= 95) return { fontSize: isHindi ? 34 : 32, lineHeight: isHindi ? 1.3 : 1.2 };
-    return { fontSize: 30, lineHeight: 1.28 };
+    if (len <= 44) return { fontSize: isHindi ? 52 : 48, lineHeight: isHindi ? 1.24 : 1.15 };
+    if (len <= 68) return { fontSize: isHindi ? 48 : 44, lineHeight: isHindi ? 1.26 : 1.16 };
+    if (len <= 95) return { fontSize: isHindi ? 42 : 38, lineHeight: isHindi ? 1.28 : 1.18 };
+    return { fontSize: 34, lineHeight: 1.26 };
   }
 
   const boost = hasPhoto ? 0 : 6;
@@ -338,10 +338,10 @@ function getBulletsTypography(bullets, isHindi, hasPhoto, isLandscape) {
   const lh = isHindi ? 1.44 : 1.4;
 
   if (isLandscape) {
-    if (count <= 4 && totalChars <= 260) return { fontSize: isHindi ? 26 : 24, lineHeight: lh, rowPad: 16 };
-    if (count <= 4 && totalChars <= 340) return { fontSize: isHindi ? 24 : 22, lineHeight: lh, rowPad: 14 };
-    if (count <= 5 && totalChars <= 420) return { fontSize: isHindi ? 21.5 : 20, lineHeight: 1.38, rowPad: 11 };
-    return { fontSize: 19, lineHeight: 1.34, rowPad: 9 };
+    if (count <= 4 && totalChars <= 260) return { fontSize: isHindi ? 30.5 : 28.5, lineHeight: lh, rowPad: 22 };
+    if (count <= 4 && totalChars <= 340) return { fontSize: isHindi ? 28.5 : 26.5, lineHeight: lh, rowPad: 19 };
+    if (count <= 5 && totalChars <= 420) return { fontSize: isHindi ? 25 : 23.5, lineHeight: 1.38, rowPad: 15 };
+    return { fontSize: 22, lineHeight: 1.34, rowPad: 12 };
   }
 
   if (!hasPhoto) {
@@ -368,14 +368,42 @@ function getMimeFromExt(filePath) {
   return 'image/png';
 }
 
-function loadBgDataUri(bgImagePath) {
+function getImageDimensions(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 24) return null;
+  // PNG: IHDR width/height at bytes 16..23
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  // JPEG: scan SOF0/SOF1/SOF2 markers
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 9 < buf.length) {
+      if (buf[offset] !== 0xff) break;
+      const marker = buf[offset + 1];
+      const len = buf.readUInt16BE(offset + 2);
+      if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7)) {
+        return { height: buf.readUInt16BE(offset + 5), width: buf.readUInt16BE(offset + 7) };
+      }
+      if (len < 2) break;
+      offset += 2 + len;
+    }
+  }
+  return null;
+}
+
+function loadBgMedia(bgImagePath) {
   if (!bgImagePath || typeof bgImagePath !== 'string') return null;
   try {
     if (!fs.existsSync(bgImagePath)) return null;
     const buf = fs.readFileSync(bgImagePath);
     if (!buf.length) return null;
     const mime = getMimeFromExt(bgImagePath);
-    return `data:${mime};base64,${buf.toString('base64')}`;
+    const dims = getImageDimensions(buf);
+    return {
+      dataUri: `data:${mime};base64,${buf.toString('base64')}`,
+      naturalWidth: dims?.width || 0,
+      naturalHeight: dims?.height || 0,
+    };
   } catch {
     return null;
   }
@@ -402,7 +430,7 @@ export function computeVisualKey(draft) {
   const resolved = resolveDraftTheme(draft);
 
   const canonical = JSON.stringify({
-    v: 8,
+    v: 9,
     orientation: getOrientation(draft.orientation),
     theme: draft.theme || 'auto',
     resolvedSwatch: resolved.swatch,
@@ -801,11 +829,21 @@ function buildMasthead(titleText, badgeText, theme, headerStyle, titleIsDevanaga
 
 /**
  * Pixel-exact double-matted archival photograph frame (eliminates Satori % flex alignment drift).
+ * Automatically uses upper-third focal positioning when a portrait/square photo sits in a wide frame
+ * so faces and heads are never cropped off.
  */
-function buildPhotoFrame({ bgDataUri, theme, photoClarity, frameWidth, imgHeight, marginBottom = 0 }) {
+function buildPhotoFrame({ bgMedia, theme, photoClarity, frameWidth, imgHeight, marginBottom = 0 }) {
   const borderW = 2;
   const matPad = 10;
   const innerWidth = frameWidth - borderW * 2 - matPad * 2;
+
+  const boxRatio = innerWidth / imgHeight;
+  const imgRatio =
+    bgMedia?.naturalWidth && bgMedia?.naturalHeight
+      ? bgMedia.naturalWidth / bgMedia.naturalHeight
+      : 1.33;
+  // Portrait or square photo inside a wide horizontal box -> frame upper third to protect faces
+  const focalPos = boxRatio > 1.4 && imgRatio < 1.15 ? 'center 18%' : 'center';
 
   return h(
     'div',
@@ -840,14 +878,14 @@ function buildPhotoFrame({ bgDataUri, theme, photoClarity, frameWidth, imgHeight
         },
       },
       h('img', {
-        src: bgDataUri,
+        src: bgMedia.dataUri,
         width: innerWidth,
         height: imgHeight,
         style: {
           width: `${innerWidth}px`,
           height: `${imgHeight}px`,
           objectFit: 'cover',
-          objectPosition: 'center',
+          objectPosition: focalPos,
           opacity: photoClarity,
         },
       }),
@@ -855,15 +893,17 @@ function buildPhotoFrame({ bgDataUri, theme, photoClarity, frameWidth, imgHeight
   );
 }
 
-function buildBulletList(bulletLines, bulletStyle, theme) {
+function buildBulletList(bulletLines, bulletStyle, theme, { stretch = false } = {}) {
   if (bulletLines.length === 0) return null;
   return h(
     'div',
     {
       style: {
         width: '100%',
+        flexGrow: stretch ? 1 : 0,
         display: 'flex',
         flexDirection: 'column',
+        justifyContent: stretch ? 'space-between' : 'flex-start',
         boxSizing: 'border-box',
       },
     },
@@ -915,7 +955,7 @@ function buildBulletList(bulletLines, bulletStyle, theme) {
   );
 }
 
-function buildPosterTree(draft, bgDataUri) {
+function buildPosterTree(draft, bgMedia) {
   const theme = resolveDraftTheme(draft);
   const orientation = getOrientation(draft.orientation);
   const isLandscape = orientation === 'landscape';
@@ -938,7 +978,7 @@ function buildPosterTree(draft, bgDataUri) {
   const badgeIsDevanagari = hasDevanagari(badgeText);
 
   const photoClarity = normalizePhotoClarity(draft.bg_opacity);
-  const showPhoto = Boolean(bgDataUri && photoClarity > 0.02);
+  const showPhoto = Boolean(bgMedia?.dataUri && photoClarity > 0.02);
 
   const headerStyle = getHeaderTypography(titleText, titleIsDevanagari, isLandscape);
   const leadStyle = getLeadHeadlineTypography(leadHeadline, leadIsDevanagari, showPhoto, isLandscape);
@@ -946,9 +986,10 @@ function buildPosterTree(draft, bgDataUri) {
 
   if (isLandscape) {
     // 1440 x 1080 (4:3) Landscape Editorial Broadsheet Spread
-    // Inner content width = 1440 - 28 (outer) - 4 (border) - 80 (horiz pad) = 1328px
-    const photoFrameWidth = 540;
+    // Exact photo frame outer height = 620 + 20 (mat) + 4 (border) = 644px
+    const photoFrameWidth = 532;
     const photoImgHeight = 620;
+    const spreadHeight = photoImgHeight + 24;
 
     return h(
       'div',
@@ -977,9 +1018,9 @@ function buildPosterTree(draft, bgDataUri) {
             boxSizing: 'border-box',
           },
         },
-        buildMasthead(titleText, badgeText, theme, headerStyle, titleIsDevanagari, badgeIsDevanagari, 20),
+        buildMasthead(titleText, badgeText, theme, headerStyle, titleIsDevanagari, badgeIsDevanagari, 22),
 
-        // Middle 2-Column Editorial Spread (photo left, copy right)
+        // Middle 2-Column Editorial Spread (exact height alignment between photo & copy)
         h(
           'div',
           {
@@ -989,14 +1030,14 @@ function buildPosterTree(draft, bgDataUri) {
               display: 'flex',
               flexDirection: 'row',
               alignItems: 'center',
-              gap: '36px',
+              gap: '38px',
               paddingBottom: '18px',
               boxSizing: 'border-box',
             },
           },
           showPhoto
             ? buildPhotoFrame({
-                bgDataUri,
+                bgMedia,
                 theme,
                 photoClarity,
                 frameWidth: photoFrameWidth,
@@ -1008,10 +1049,12 @@ function buildPosterTree(draft, bgDataUri) {
             {
               style: {
                 flexGrow: 1,
-                height: '100%',
+                height: `${spreadHeight}px`,
                 display: 'flex',
                 flexDirection: 'column',
-                justifyContent: 'center',
+                justifyContent: 'space-between',
+                paddingTop: '10px',
+                paddingBottom: '10px',
                 boxSizing: 'border-box',
               },
             },
@@ -1021,20 +1064,40 @@ function buildPosterTree(draft, bgDataUri) {
                 style: {
                   width: '100%',
                   display: 'flex',
-                  justifyContent: showPhoto ? 'flex-start' : 'center',
-                  textAlign: showPhoto ? 'left' : 'center',
-                  fontFamily: leadIsDevanagari ? 'Noto Sans Devanagari, Inter' : 'Instrument Serif, Inter',
-                  fontSize: `${leadStyle.fontSize}px`,
-                  fontWeight: 700,
-                  lineHeight: leadStyle.lineHeight,
-                  color: theme.leadHeadline,
-                  marginBottom: bulletLines.length > 0 ? '24px' : '0px',
+                  flexDirection: 'column',
+                  gap: '14px',
+                  marginBottom: bulletLines.length > 0 ? '20px' : '0px',
                   boxSizing: 'border-box',
                 },
               },
-              leadHeadline,
+              h('div', {
+                style: {
+                  width: '72px',
+                  height: '4px',
+                  backgroundColor: theme.accent,
+                  display: 'flex',
+                },
+              }),
+              h(
+                'div',
+                {
+                  style: {
+                    width: '100%',
+                    display: 'flex',
+                    justifyContent: showPhoto ? 'flex-start' : 'center',
+                    textAlign: showPhoto ? 'left' : 'center',
+                    fontFamily: leadIsDevanagari ? 'Noto Sans Devanagari, Inter' : 'Instrument Serif, Inter',
+                    fontSize: `${leadStyle.fontSize}px`,
+                    fontWeight: 700,
+                    lineHeight: leadStyle.lineHeight,
+                    color: theme.leadHeadline,
+                    boxSizing: 'border-box',
+                  },
+                },
+                leadHeadline,
+              ),
             ),
-            buildBulletList(bulletLines, bulletStyle, theme),
+            buildBulletList(bulletLines, bulletStyle, theme, { stretch: true }),
           ),
         ),
 
@@ -1079,7 +1142,7 @@ function buildPosterTree(draft, bgDataUri) {
 
       showPhoto
         ? buildPhotoFrame({
-            bgDataUri,
+            bgMedia,
             theme,
             photoClarity,
             frameWidth: portraitFrameWidth,
@@ -1175,10 +1238,10 @@ export function createPosterRenderer({ fontsDir }) {
     }
 
     const fonts = loadFonts();
-    const bgDataUri = loadBgDataUri(draft.bg_image_path);
+    const bgMedia = loadBgMedia(draft.bg_image_path);
     const orientation = getOrientation(draft.orientation);
     const dims = CANVAS_DIMENSIONS[orientation];
-    const element = buildPosterTree(draft, bgDataUri);
+    const element = buildPosterTree(draft, bgMedia);
 
     const svg = await satori(element, {
       width: dims.width,

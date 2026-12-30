@@ -111,9 +111,9 @@ function extractJsonObject(rawText) {
 
 function isRetryableModelError(err) {
   const status = Number(err?.status || err?.statusCode || err?.code || 0);
-  if (status === 429 || status === 503) return true;
+  if (status === 429 || status === 503 || status === 504) return true;
   const msg = String(err?.message || '');
-  return /\b(429|503|rate limit|resource_exhausted|unavailable|overloaded)\b/i.test(msg);
+  return /\b(429|503|504|rate limit|resource_exhausted|unavailable|overloaded|timed out|timeout)\b/i.test(msg);
 }
 
 function buildMockNote({ mode, topic, language, dateInfo }) {
@@ -332,9 +332,9 @@ export function createAiGenerator({ config, clientFactory } = {}) {
     return aiClient;
   }
 
-  async function callModel(model, prompt) {
+  async function callModel(model, prompt, timeoutMs = 25000) {
     const ai = getClient();
-    const interaction = await ai.interactions.create({
+    const requestPromise = ai.interactions.create({
       model,
       input: prompt,
       generation_config: {
@@ -342,6 +342,10 @@ export function createAiGenerator({ config, clientFactory } = {}) {
         thinking_level: 'low',
       },
     });
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`Gemini model "${model}" timed out after ${timeoutMs}ms`)), timeoutMs).unref();
+    });
+    const interaction = await Promise.race([requestPromise, timeoutPromise]);
     if (interaction?.output_text) return interaction.output_text;
     if (Array.isArray(interaction?.outputs)) {
       return interaction.outputs

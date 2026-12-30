@@ -123,18 +123,52 @@ async function expandSearchQueriesWithAi(raw, config) {
   }
 }
 
+const MAX_REMOTE_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+
+async function fetchWithRetry(fetchImpl, url, options = {}, retries = 1) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const res = await fetchImpl(url, options);
+      if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastErr || new Error('Network request failed');
+}
+
 async function fetchImageBuffer(url, timeoutMs = 15000) {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': WIKI_USER_AGENT,
-      Accept: 'image/jpeg,image/png,image/webp,image/*;q=0.8',
+  const res = await fetchWithRetry(
+    fetch,
+    url,
+    {
+      headers: {
+        'User-Agent': WIKI_USER_AGENT,
+        Accept: 'image/jpeg,image/png,image/webp,image/*;q=0.8',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
     },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+    1,
+  );
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching image`);
   }
+  const contentLength = Number(res.headers.get('content-length') || 0);
+  if (contentLength > MAX_REMOTE_IMAGE_BYTES) {
+    throw new Error('Remote photograph exceeds the 10 MB safety limit.');
+  }
   const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_REMOTE_IMAGE_BYTES) {
+    throw new Error('Remote photograph exceeds the 10 MB safety limit.');
+  }
   const detected = detectImageType(buf);
   if (!detected) {
     throw new Error('Fetched resource is not a valid JPEG, PNG, or WebP photograph.');
