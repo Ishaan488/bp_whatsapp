@@ -651,77 +651,45 @@ select:focus-visible {
 }
 
 .uiverse-grid-loader {
-  position: relative;
-  width: 56px;
-  height: 56px;
+  display: grid;
+  grid-template-columns: repeat(3, 12px);
+  gap: 6px;
+  perspective: 240px;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
 
-@keyframes loader_5191 {
-  from { opacity: 0.14; }
-  to { opacity: 1; }
+@keyframes flipWave3D {
+  0%, 100% {
+    transform: rotateY(0deg) scale(1);
+    opacity: 0.94;
+  }
+  45% {
+    transform: rotateY(180deg) scale(0.72);
+    opacity: 0.34;
+  }
 }
 
 .uiverse-sq {
+  width: 12px;
+  height: 12px;
+  border-radius: 2.5px;
   background: var(--text);
-  width: 10px;
-  height: 10px;
-  border-radius: 1.5px;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin-top: -5px;
-  margin-left: -5px;
+  transform-style: preserve-3d;
   will-change: transform, opacity;
+  animation: flipWave3D 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-.uiverse-sq-1 {
-  margin-top: -25px;
-  margin-left: -25px;
-  animation: loader_5191 675ms ease-in-out 0s infinite alternate;
-}
-
-.uiverse-sq-2 {
-  margin-top: -25px;
-  animation: loader_5191 675ms ease-in-out 75ms infinite alternate;
-}
-
-.uiverse-sq-3 {
-  margin-top: -25px;
-  margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 150ms infinite alternate;
-}
-
-.uiverse-sq-4 {
-  margin-left: -25px;
-  animation: loader_5191 675ms ease-in-out 225ms infinite alternate;
-}
-
-.uiverse-sq-5 {
-  background: var(--brand);
-  animation: loader_5191 675ms ease-in-out 300ms infinite alternate;
-}
-
-.uiverse-sq-6 {
-  margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 375ms infinite alternate;
-}
-
-.uiverse-sq-7 {
-  margin-top: 15px;
-  margin-left: -25px;
-  animation: loader_5191 675ms ease-in-out 450ms infinite alternate;
-}
-
-.uiverse-sq-8 {
-  margin-top: 15px;
-  animation: loader_5191 675ms ease-in-out 525ms infinite alternate;
-}
-
-.uiverse-sq-9 {
-  margin-top: 15px;
-  margin-left: 15px;
-  animation: loader_5191 675ms ease-in-out 600ms infinite alternate;
-}
+/* Diagonal wave delays across 3x3 matrix */
+.uiverse-sq-1 { animation-delay: 0ms; }
+.uiverse-sq-2 { animation-delay: 110ms; }
+.uiverse-sq-3 { animation-delay: 220ms; }
+.uiverse-sq-4 { animation-delay: 110ms; }
+.uiverse-sq-5 { background: var(--brand); animation-delay: 220ms; }
+.uiverse-sq-6 { animation-delay: 330ms; }
+.uiverse-sq-7 { animation-delay: 220ms; }
+.uiverse-sq-8 { animation-delay: 330ms; }
+.uiverse-sq-9 { animation-delay: 440ms; }
 
 .loader-caption {
   font-family: var(--font-mono);

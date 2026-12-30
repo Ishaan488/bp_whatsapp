@@ -1768,13 +1768,6 @@ function initInteractiveLoader() {
   const frame = el('previewFrame');
   if (!frame || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  // 3x3 logical coordinates (-1..1) for each square in the Uiverse grid loader
-  const COORDS = [
-    [-1, -1], [0, -1], [1, -1],
-    [-1,  0], [0,  0], [1,  0],
-    [-1,  1], [0,  1], [1,  1],
-  ];
-
   let hover = false;
   let tx = 0;
   let ty = 0;
@@ -1782,36 +1775,28 @@ function initInteractiveLoader() {
   let cy = 0;
   let rafId = null;
 
-  function applyTransforms() {
-    const grids = frame.querySelectorAll('[data-interactive-grid]');
-    grids.forEach((grid) => {
-      const squares = grid.querySelectorAll('.uiverse-sq');
-      squares.forEach((sq, idx) => {
-        const [gx, gy] = COORDS[idx] || [0, 0];
-        const dist = Math.hypot(gx - cx * 1.4, gy - cy * 1.4);
-        const prox = Math.max(0, 1 - dist / 2.2);
-        const dx = cx * (4.5 + prox * 3.5);
-        const dy = cy * (4.5 + prox * 3.5);
-        const scale = 1 + prox * 0.34;
-        sq.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
-      });
+  function applyTilt() {
+    const rx = (-cy * 26).toFixed(2);
+    const ry = (cx * 26).toFixed(2);
+    frame.querySelectorAll('[data-interactive-grid]').forEach((grid) => {
+      grid.style.transform = `perspective(240px) rotateX(${rx}deg) rotateY(${ry}deg)`;
     });
   }
 
   function step() {
     const targetX = hover ? tx : 0;
     const targetY = hover ? ty : 0;
-    cx += (targetX - cx) * 0.16;
-    cy += (targetY - cy) * 0.16;
-    applyTransforms();
+    cx += (targetX - cx) * 0.14;
+    cy += (targetY - cy) * 0.14;
+    applyTilt();
 
     if (hover || Math.abs(cx) > 0.005 || Math.abs(cy) > 0.005) {
       rafId = requestAnimationFrame(step);
     } else {
       cx = 0;
       cy = 0;
-      frame.querySelectorAll('.uiverse-sq').forEach((sq) => {
-        sq.style.transform = '';
+      frame.querySelectorAll('[data-interactive-grid]').forEach((grid) => {
+        grid.style.transform = '';
       });
       rafId = null;
     }
