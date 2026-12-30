@@ -115,8 +115,16 @@ export function createApp(overrides = {}) {
   // Bundled static TTF fonts for visual unity with rendered posters
   app.use('/fonts', express.static(config.FONTS_DIR, { maxAge: '7d' }));
 
-  // Static 1-page admin dashboard
-  app.use(express.static(config.PUBLIC_DIR));
+  // Static 1-page admin dashboard (no-store ensures edits always load fresh without stale browser cache)
+  app.use(
+    express.static(config.PUBLIC_DIR, {
+      etag: false,
+      lastModified: false,
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'no-store');
+      },
+    }),
+  );
 
   // SPA fallback for root navigation
   app.get('/{*splat}', (req, res, next) => {
