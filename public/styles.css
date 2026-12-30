@@ -185,6 +185,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -463,10 +467,10 @@ select:focus-visible {
   align-items: start;
 }
 
-/* Left Sticky Proofing Stage */
+/* Left Sticky Proofing Stage (matches .workspace padding-top: 28px so it never nudges on scroll) */
 .poster-column {
   position: sticky;
-  top: calc(var(--header-h) + 24px);
+  top: calc(var(--header-h) + 28px);
 }
 
 .proof-stage {
@@ -692,8 +696,9 @@ select:focus-visible {
   gap: 18px;
 }
 
-/* Clean Editorial Underline Tabs (zero decorative numbers) */
+/* Clean Editorial Underline Tabs with smooth gliding indicator */
 .desk-tabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 24px;
@@ -713,18 +718,29 @@ select:focus-visible {
   color: var(--text-muted);
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color 180ms ease;
 }
 
 .desk-tab.active {
   color: var(--text);
   font-weight: 600;
-  border-bottom-color: var(--brand);
+}
+
+.desk-tab-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 0;
+  background: var(--brand);
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 280ms var(--ease-out), width 280ms var(--ease-out), opacity 180ms ease;
 }
 
 .tab-count {
@@ -744,8 +760,37 @@ select:focus-visible {
   flex-shrink: 0;
 }
 
+@keyframes panelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .tab-panel { display: none; flex-direction: column; gap: 16px; }
-.tab-panel.active { display: flex; }
+.tab-panel.active {
+  display: flex;
+  animation: panelReveal 260ms var(--ease-out) both;
+}
+
+/* Native View Transitions API: GPU-composited circular theme reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
 
 /* Single Flat Editorial Surface (eliminates nested cards) */
 .sheet-surface {
@@ -1805,5 +1850,7 @@ select:focus-visible {
   }
 
   .poster-img, .poster-img.is-loading { filter: none; transition: opacity 150ms ease; }
+  .tab-panel.active { animation: none; }
+  .desk-tab-indicator { transition: none; }
   .dot-live, .spinner, .btn .btn-spinner, .skel-bar, .skel-box, .skel-row, .skel-card { animation: none; }
 }

@@ -74,7 +74,7 @@ function haptic(ms = 10) {
   }
 }
 
-/* Theme Management (Light / Dark + dynamic mobile theme-color) */
+/* Theme Management (Light / Dark + circular View Transition reveal from toggle button) */
 function applyTheme(theme) {
   const isDark = theme === 'dark';
   document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -88,6 +88,68 @@ function applyTheme(theme) {
     localStorage.setItem('pb_theme', isDark ? 'dark' : 'light');
   } catch {
     // Storage unavailable
+  }
+}
+
+function toggleThemeAnimated(triggerEl) {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (typeof document.startViewTransition !== 'function' || reducedMotion) {
+    applyTheme(next);
+    return;
+  }
+
+  const rect = triggerEl?.getBoundingClientRect();
+  const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 40;
+  const y = rect ? rect.top + rect.height / 2 : 28;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  const transition = document.startViewTransition(() => {
+    applyTheme(next);
+  });
+
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      {
+        clipPath: [
+          `circle(0px at ${x}px ${y}px)`,
+          `circle(${endRadius}px at ${x}px ${y}px)`,
+        ],
+      },
+      {
+        duration: 460,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        pseudoElement: '::view-transition-new(root)',
+      },
+    );
+  }).catch(() => {
+    // Fallback already applied
+  });
+}
+
+function updateDeskTabIndicator(animate = true) {
+  const indicator = el('deskTabIndicator');
+  const activeTab = document.querySelector('.desk-tab.active');
+  if (!indicator || !activeTab) return;
+
+  const tabsRect = activeTab.parentElement.getBoundingClientRect();
+  const tabRect = activeTab.getBoundingClientRect();
+  if (tabRect.width === 0) return;
+
+  if (!animate) {
+    indicator.style.transition = 'none';
+  }
+  indicator.style.width = `${Math.round(tabRect.width)}px`;
+  indicator.style.transform = `translateX(${Math.round(tabRect.left - tabsRect.left)}px)`;
+  indicator.style.opacity = '1';
+  if (!animate) {
+    indicator.getBoundingClientRect();
+    indicator.style.transition = '';
   }
 }
 
@@ -260,6 +322,8 @@ function setActiveTab(tab) {
     panel.classList.toggle('active', panel.id === `panel${tab[0].toUpperCase()}${tab.slice(1)}`);
   });
 
+  requestAnimationFrame(() => updateDeskTabIndicator(true));
+
   if (window.innerWidth < 1024) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -337,6 +401,7 @@ function updateApproveButtons() {
   el('btnResumeSend').classList.toggle('hidden', !canResume);
 
   updateSendIndicators();
+  updateDeskTabIndicator(false);
 }
 
 function renderStatus() {
@@ -1080,11 +1145,12 @@ async function bootstrap() {
 }
 
 function bindEvents() {
-  // Theme toggle
-  el('btnThemeToggle').addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    applyTheme(current === 'dark' ? 'light' : 'dark');
+  // Theme toggle (smooth circular reveal from button)
+  el('btnThemeToggle').addEventListener('click', (e) => {
+    toggleThemeAnimated(e.currentTarget);
   });
+
+  window.addEventListener('resize', () => updateDeskTabIndicator(false));
 
   // Sonner toast pause on hover/focus/tab-hidden
   const toastEl = el('toast');
@@ -1694,4 +1760,8 @@ function bindEvents() {
 initTheme();
 bindEvents();
 updateSendModeUi();
+requestAnimationFrame(() => updateDeskTabIndicator(false));
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => updateDeskTabIndicator(false));
+}
 bootstrap();
